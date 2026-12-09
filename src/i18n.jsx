@@ -1,0 +1,40 @@
+import { createContext, useContext, useState } from 'react'
+
+const D = {
+  en: {
+    matches: 'Matches', wallet: 'Wallet', staff: 'Staff', logout: 'Log out', login: 'Log in', signup: 'Sign up',
+    name: 'Full name', email: 'Email', password: 'Password', age: 'I am 18 or older', ageReq: 'You must be 18 or older.',
+    google: 'Continue with Google', suspended: 'Your account is suspended.',
+    upcoming: 'Upcoming', live: 'Live', results: 'Results', fee: 'Entry fee', prize: 'Prize pool', left: 'slots left',
+    join: 'Join', joined: 'Joined', full: 'Match is full.', empty: 'Nothing here yet.', needDep: 'Not enough deposit balance.',
+    deposit: 'Deposit', winning: 'Winning', bonus: 'Bonus', locked: 'Locked', withdraw: 'Withdraw',
+    number: 'Phone number', trx: 'Trx ID or last 4 digits', amount: 'Amount (BDT)', submit: 'Submit',
+    sent: 'Sent. Waiting for approval.', minMax: 'Min ৳100 per request, max ৳10,000 per day.',
+    needWin: 'Not enough winning balance.', holdRule: 'First withdrawal needs an account 7+ days old and 5 completed matches.',
+    history: 'History', sendTo: 'Send money to', approve: 'Approve', reject: 'Reject', reason: 'Reason for rejection',
+    newMatch: 'New match', release: 'Release room', complete: 'Enter result', cancel: 'Cancel and refund', pendingPay: 'Pending payments',
+  },
+  bn: {
+    matches: 'ম্যাচ', wallet: 'ওয়ালেট', staff: 'স্টাফ', logout: 'লগ আউট', login: 'লগইন', signup: 'সাইন আপ',
+    name: 'পুরো নাম', email: 'ইমেইল', password: 'পাসওয়ার্ড', age: 'আমার বয়স ১৮ বা তার বেশি', ageReq: 'আপনার বয়স ১৮ বা তার বেশি হতে হবে।',
+    google: 'Google দিয়ে চালিয়ে যান', suspended: 'আপনার অ্যাকাউন্ট সাসপেন্ড করা হয়েছে।',
+    upcoming: 'আসন্ন', live: 'লাইভ', results: 'ফলাফল', fee: 'এন্ট্রি ফি', prize: 'প্রাইজ পুল', left: 'স্লট বাকি',
+    join: 'যোগ দিন', joined: 'যোগ দিয়েছেন', full: 'ম্যাচ পূর্ণ হয়ে গেছে।', empty: 'এখনো কিছু নেই।', needDep: 'ডিপোজিট ব্যালেন্স যথেষ্ট নয়।',
+    deposit: 'ডিপোজিট', winning: 'জেতা', bonus: 'বোনাস', locked: 'লক করা', withdraw: 'উইথড্র',
+    number: 'ফোন নম্বর', trx: 'Trx ID বা শেষ ৪ ডিজিট', amount: 'পরিমাণ (BDT)', submit: 'জমা দিন',
+    sent: 'জমা হয়েছে। অনুমোদনের অপেক্ষায়।', minMax: 'প্রতি অনুরোধে সর্বনিম্ন ৳১০০, দিনে সর্বোচ্চ ৳১০,০০০।',
+    needWin: 'জেতা ব্যালেন্স যথেষ্ট নয়।', holdRule: 'প্রথম উইথড্রর জন্য অ্যাকাউন্ট ৭ দিনের পুরনো এবং ৫টি ম্যাচ সম্পন্ন হতে হবে।',
+    history: 'লেনদেনের ইতিহাস', sendTo: 'এই নম্বরে টাকা পাঠান', approve: 'অনুমোদন', reject: 'প্রত্যাখ্যান', reason: 'প্রত্যাখ্যানের কারণ',
+    newMatch: 'নতুন ম্যাচ', release: 'রুম রিলিজ', complete: 'ফলাফল দিন', cancel: 'বাতিল ও রিফান্ড', pendingPay: 'অপেক্ষমান পেমেন্ট',
+  },
+}
+
+const Ctx = createContext()
+export const useT = () => useContext(Ctx)
+
+export function I18n({ children }) {
+  const [lang, setLang] = useState(localStorage.lang || 'bn')
+  const t = k => D[lang][k] ?? k
+  const toggle = () => { const n = lang === 'bn' ? 'en' : 'bn'; localStorage.lang = n; setLang(n) }
+  return <Ctx.Provider value={{ t, lang, toggle }}>{children}</Ctx.Provider>
+}
