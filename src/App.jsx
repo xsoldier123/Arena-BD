@@ -1,47 +1,53 @@
 import { useEffect, useState } from 'react'
-import { onAuthStateChanged, signOut } from 'firebase/auth'
+import { onAuthStateChanged } from 'firebase/auth'
 import { doc, onSnapshot } from 'firebase/firestore'
 import { auth, db } from './firebase'
 import { useT } from './i18n'
+import { Ic } from './ui'
 import Auth from './Auth'
 import Matches from './Matches'
 import Wallet from './Wallet'
-import Staff from './Staff'
+import Profile from './Profile'
+import Admin from './Admin'
+
+const ROLES = ['admin', 'finance', 'matchadmin']
 
 export default function App() {
   const { t, lang, toggle } = useT()
   const [user, setUser] = useState()
   const [me, setMe] = useState(null)
+  const [cfg, setCfg] = useState({})
   const [tab, setTab] = useState('matches')
 
   useEffect(() => onAuthStateChanged(auth, u => setUser(u || null)), [])
   useEffect(() => {
     if (!user) return setMe(null)
-    return onSnapshot(doc(db, 'users', user.uid), s => setMe(s.exists() ? { id: s.id, ...s.data() } : null))
+    const a = onSnapshot(doc(db, 'users', user.uid), s => setMe(s.exists() ? { id: s.id, ...s.data() } : null))
+    const b = onSnapshot(doc(db, 'config', 'app'), s => setCfg(s.data() || {}))
+    return () => { a(); b() }
   }, [user])
 
-  if (user === undefined || (user && !me)) return <p className="pad">…</p>
+  if (user === undefined || (user && !me)) return <p className="pad"><Ic n="spinner fa-spin" /></p>
   if (!user) return <Auth />
-  if (me.status !== 'active') return <p className="pad">{t('suspended')}</p>
+  if (me.status !== 'active') return <div className="pad"><p><Ic n="ban" /> {t('suspended')}</p><p className="mut">{me.banReason}</p></div>
+  const staff = ROLES.includes(me.role)
+  if (cfg.maintenance && !staff) return <p className="pad"><Ic n="screwdriver-wrench" /> {t('maint')}</p>
 
-  const staff = ['coadmin', 'admin'].includes(me.role)
-  const tabs = ['matches', 'wallet', ...(staff ? ['staff'] : [])]
+  const tabs = [['matches', 'gamepad'], ['wallet', 'wallet'], ['profile', 'user'], ...(staff ? [['admin', 'shield-halved']] : [])]
   return (
     <>
       <header>
-        <b className="brand">ARENA BD</b>
-        <span>
-          <button className="link" onClick={toggle}>{lang === 'bn' ? 'EN' : 'বাং'}</button>
-          <button className="link" onClick={() => signOut(auth)}>{t('logout')}</button>
-        </span>
+        <b className="brand"><Ic n="gamepad" /> ARENA BD</b>
+        <button className="ico" onClick={toggle} aria-label="Language"><Ic n="language" /> {lang === 'bn' ? 'EN' : 'বাং'}</button>
       </header>
       <main>
         {tab === 'matches' && <Matches me={me} />}
-        {tab === 'wallet' && <Wallet me={me} />}
-        {tab === 'staff' && staff && <Staff me={me} />}
+        {tab === 'wallet' && <Wallet me={me} cfg={cfg} />}
+        {tab === 'profile' && <Profile me={me} cfg={cfg} />}
+        {tab === 'admin' && staff && <Admin me={me} cfg={cfg} />}
       </main>
       <nav>
-        {tabs.map(k => <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{t(k)}</button>)}
+        {tabs.map(([k, i]) => <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}><Ic n={i} /><span>{t(k)}</span></button>)}
       </nav>
     </>
   )

@@ -3,10 +3,11 @@ import { createUserWithEmailAndPassword, signInWithEmailAndPassword, signInWithP
 import { doc, getDoc, setDoc, serverTimestamp } from 'firebase/firestore'
 import { auth, db, google } from './firebase'
 import { useT } from './i18n'
+import { Ic, Field } from './ui'
 
 const profile = (u, name) => setDoc(doc(db, 'users', u.uid), {
   name: name || u.displayName || '', email: u.email, role: 'user', status: 'active',
-  dep: 0, win: 0, bonus: 0, locked: 0, completed: 0, wCount: 0, age18: true,
+  dep: 0, win: 0, bonus: 0, locked: 0, completed: 0, wCount: 0, joined: 0, kills: 0, wins: 0, age18: true,
   referCode: u.uid.slice(0, 6).toUpperCase(), createdAt: serverTimestamp(),
 })
 
@@ -39,16 +40,16 @@ export default function Auth() {
 
   return (
     <form className="auth" onSubmit={go}>
-      <h1 className="brand">ARENA BD</h1>
-      {mode === 'signup' && <input placeholder={t('name')} value={f.name} onChange={set('name')} required />}
-      <input type="email" placeholder={t('email')} value={f.email} onChange={set('email')} required />
-      <input type="password" placeholder={t('password')} value={f.password} onChange={set('password')} minLength={6} required />
+      <h1 className="brand"><Ic n="gamepad" /> ARENA BD</h1>
+      {mode === 'signup' && <Field i="user" placeholder={t('name')} value={f.name} onChange={set('name')} required />}
+      <Field i="envelope" type="email" placeholder={t('email')} value={f.email} onChange={set('email')} required />
+      <Field i="lock" type="password" placeholder={t('password')} value={f.password} onChange={set('password')} minLength={6} required />
       <label className="chk"><input type="checkbox" checked={age} onChange={e => setAge(e.target.checked)} />{t('age')}</label>
       {err && <p className="err">{err}</p>}
-      <button className="pri">{t(mode)}</button>
-      <button type="button" onClick={g}>{t('google')}</button>
-      <button type="button" className="link" onClick={() => setMode(mode === 'login' ? 'signup' : 'login')}>{t(mode === 'login' ? 'signup' : 'login')}</button>
-      <button type="button" className="link" onClick={toggle}>{lang === 'bn' ? 'English' : 'বাংলা'}</button>
+      <button className="btn pri"><Ic n={mode === 'login' ? 'right-to-bracket' : 'user-plus'} /> {t(mode)}</button>
+      <button type="button" className="btn" onClick={g}><Ic n="g" /> {t('google')}</button>
+      <button type="button" className="btn link" onClick={() => setMode(mode === 'login' ? 'signup' : 'login')}>{t(mode === 'login' ? 'signup' : 'login')}</button>
+      <button type="button" className="btn link" onClick={toggle}><Ic n="language" /> {lang === 'bn' ? 'English' : 'বাংলা'}</button>
     </form>
   )
 }

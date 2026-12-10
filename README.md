@@ -4,23 +4,27 @@ Vite + React + Firebase (Auth + Firestore). Currency BDT, Bengali/English toggle
 Players pay an entry fee from their deposit balance to join esports matches and win cash prizes. Co-admins approve payments and run matches.
 
 ## What works now
-- Email + Google sign-in, mandatory 18+ checkbox, bn/en toggle
-- Wallet with 4 balances (deposit, winning, bonus, locked), manual bKash/Nagad/Rocket deposit and withdraw requests
-- Withdraw rules: min 100, 10,000/day, first withdrawal needs account 7+ days old and 5 completed matches
-- Matches: Upcoming / Live / Results, join (fee moves deposit -> locked), room ID/password visible only to joined players after release
-- Staff tab (co-admin/admin): approve/reject payments with reason, add match (fixed or % prize), release room, enter result and pay winners, cancel with auto-refund, audit log
-- Firestore rules enforce balances, one join per user, and staff-only actions
+- Email + Google sign-in, mandatory 18+ checkbox, Bengali/English toggle, FontAwesome icons
+- Wallet: 4 balances, manual bKash/Nagad/Rocket deposit (tap-to-copy number, Trx ID or phone) and withdraw, history with date and time
+- Matches: Upcoming / Live / Results / Mine tabs, details sheet (how to play, rules), join solo/duo/squad with teammate IDs, copyable room ID and password
+- Profile: matches joined, kills, wins, edit name, help links, About/Terms/Privacy, logout
+- Three admin roles (set `role` on the user doc, or later from Admin -> Users):
+  - `admin` Main Admin: everything, plus roles, users, app settings, maintenance mode
+  - `finance` Co-Admin 2: approve/reject deposits and withdrawals only
+  - `matchadmin` Co-Admin 3: matches, results, refunds, ban/unban users
+- Result entry format: `gameID:prize:kills, gameID:prize:kills` (one entry per team, any team member's game ID)
+- Firestore rules enforce balances, one join per user and role permissions
 
-## Not built yet (priority order)
-Phone OTP, username/phone login, 2FA, push notifications, auto-cancel, referral, leaderboard, favorites/filters, support tickets, admin panel (feature flags, maintenance, analytics, content), device/IP anti-cheat.
+## Not built yet
+Phone OTP, username/phone login, 2FA, push notifications, auto-cancel, referral, leaderboard, support ticket inbox, analytics, device/IP anti-cheat.
 
 ## 1. Firebase setup
 1. console.firebase.google.com -> Add project -> Add web app -> copy the config values.
 2. Build -> Authentication -> enable Email/Password and Google.
 3. Build -> Firestore Database -> Create database (production mode).
 4. Firestore -> Rules -> paste the contents of `firestore.rules` -> Publish.
-5. Firestore -> create document `config/app` with string fields `bkash`, `nagad`, `rocket` (your receiving numbers).
-6. Sign up in the app, then open `users/<your uid>` in the Firestore console and set `role` to `admin` (or `coadmin`). Do this by hand: the rules stop users from changing their own role.
+5. After step 6, open Admin -> Settings to enter payment numbers, WhatsApp, links and legal text. Re-publish the rules whenever you update the project.
+6. Sign up in the app, then in the Firestore console open `users/<your uid>` and set `role` to `admin` by hand. Rules stop users from changing their own role.
 
 ## 2. Env secrets
 Copy `.env.example` to `.env` and fill in the six `VITE_FIREBASE_*` values. `.env` is git-ignored, never commit it.

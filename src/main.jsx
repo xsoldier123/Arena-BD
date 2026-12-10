@@ -1,4 +1,6 @@
 import { createRoot } from 'react-dom/client'
+import '@fortawesome/fontawesome-free/css/fontawesome.min.css'
+import '@fortawesome/fontawesome-free/css/solid.min.css'
 import { I18n } from './i18n'
 import App from './App'
 import './index.css'

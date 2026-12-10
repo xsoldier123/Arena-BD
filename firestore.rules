@@ -3,51 +3,66 @@ service cloud.firestore {
   match /databases/{database}/documents {
     function U(id) { return /databases/$(database)/documents/users/$(id); }
     function me() { return get(U(request.auth.uid)).data; }
-    function staff() { return request.auth != null && me().role in ['coadmin', 'admin']; }
+    function isAdmin() { return request.auth != null && me().role == 'admin'; }
+    function isFin() { return request.auth != null && me().role in ['admin', 'finance']; }
+    function isMatch() { return request.auth != null && me().role in ['admin', 'matchadmin']; }
+    function isStaff() { return request.auth != null && me().role in ['admin', 'finance', 'matchadmin']; }
     function only(keys) { return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys); }
 
     match /users/{u} {
-      allow read: if request.auth != null && (request.auth.uid == u || staff());
+      allow read: if request.auth != null && (request.auth.uid == u || isStaff());
       allow create: if request.auth.uid == u
         && request.resource.data.role == 'user' && request.resource.data.status == 'active'
         && request.resource.data.age18 == true && request.resource.data.dep == 0
         && request.resource.data.win == 0 && request.resource.data.bonus == 0
         && request.resource.data.locked == 0 && request.resource.data.completed == 0
         && request.resource.data.wCount == 0;
-      allow update: if staff() || (request.auth.uid == u && (
-        (only(['dep', 'locked']) && request.resource.data.dep >= 0
-          && request.resource.data.dep <= resource.data.dep
-          && request.resource.data.dep + request.resource.data.locked == resource.data.dep + resource.data.locked)
-        || (only(['win']) && request.resource.data.win >= 0 && request.resource.data.win <= resource.data.win)));
+      allow update: if isAdmin()
+        || (isFin() && only(['dep', 'win', 'wCount']))
+        || (isMatch() && only(['dep', 'locked', 'win', 'completed', 'kills', 'wins', 'status', 'banReason']))
+        || (request.auth.uid == u && (
+          (only(['dep', 'locked', 'joined']) && request.resource.data.dep >= 0
+            && request.resource.data.dep <= resource.data.dep
+            && request.resource.data.dep + request.resource.data.locked == resource.data.dep + resource.data.locked
+            && request.resource.data.joined <= resource.data.get('joined', 0) + 1)
+          || (only(['win']) && request.resource.data.win >= 0 && request.resource.data.win <= resource.data.win)
+          || (only(['name']) && request.resource.data.name is string && request.resource.data.name.size() <= 30)));
+      match /joins/{j} {
+        allow read: if request.auth.uid == u || isStaff();
+        allow create: if request.auth.uid == u;
+      }
     }
 
     match /config/{d} {
       allow read: if request.auth != null;
-      allow write: if staff() && me().role == 'admin';
+      allow write: if isAdmin();
     }
 
     match /matches/{m} {
       allow read: if request.auth != null;
-      allow create, delete: if staff();
-      allow update: if staff() || (request.auth != null && only(['joined'])
-        && request.resource.data.joined == resource.data.joined + 1
+      allow create, delete: if isMatch();
+      allow update: if isMatch() || (request.auth != null && only(['joined'])
+        && request.resource.data.joined == resource.data.joined
+          + getAfter(/databases/$(database)/documents/matches/$(m)/players/$(request.auth.uid)).data.size
         && request.resource.data.joined <= resource.data.max
-        && !exists(/databases/$(database)/documents/matches/$(m)/players/$(request.auth.uid))
-        && existsAfter(/databases/$(database)/documents/matches/$(m)/players/$(request.auth.uid)));
+        && !exists(/databases/$(database)/documents/matches/$(m)/players/$(request.auth.uid)));
       match /players/{p} {
         allow read: if request.auth != null;
         allow create: if request.auth.uid == p
           && get(/databases/$(database)/documents/matches/$(m)).data.status == 'upcoming'
-          && getAfter(U(p)).data.locked == get(U(p)).data.locked + get(/databases/$(database)/documents/matches/$(m)).data.fee;
+          && request.resource.data.size == get(/databases/$(database)/documents/matches/$(m)).data.size
+          && request.resource.data.ids.size() == request.resource.data.size
+          && getAfter(U(p)).data.locked == get(U(p)).data.locked
+            + get(/databases/$(database)/documents/matches/$(m)).data.fee * request.resource.data.size;
       }
       match /room/{d} {
-        allow read: if staff() || exists(/databases/$(database)/documents/matches/$(m)/players/$(request.auth.uid));
-        allow write: if staff();
+        allow read: if isMatch() || exists(/databases/$(database)/documents/matches/$(m)/players/$(request.auth.uid));
+        allow write: if isMatch();
       }
     }
 
     match /payments/{p} {
-      allow read: if request.auth != null && (resource.data.uid == request.auth.uid || staff());
+      allow read: if request.auth != null && (resource.data.uid == request.auth.uid || isFin());
       allow create: if request.auth.uid == request.resource.data.uid
         && request.resource.data.status == 'pending'
         && request.resource.data.amount is number && request.resource.data.amount >= 1
@@ -57,18 +72,18 @@ service cloud.firestore {
             && getAfter(U(request.auth.uid)).data.win == me().win - request.resource.data.amount
             && (me().wCount > 0 || (me().completed >= 5
               && request.time > me().createdAt + duration.value(7, 'd')))));
-      allow update: if staff() && resource.data.status == 'pending';
+      allow update: if isFin() && resource.data.status == 'pending';
     }
 
     match /tx/{t} {
-      allow read: if request.auth != null && (resource.data.uid == request.auth.uid || staff());
-      allow create: if staff() || (request.auth.uid == request.resource.data.uid
+      allow read: if request.auth != null && (resource.data.uid == request.auth.uid || isStaff());
+      allow create: if isFin() || isMatch() || (request.auth.uid == request.resource.data.uid
         && request.resource.data.type == 'entry' && request.resource.data.amount < 0);
     }
 
     match /audit/{a} {
-      allow read: if staff();
-      allow create: if staff() && request.resource.data.actor == request.auth.uid;
+      allow read: if isAdmin();
+      allow create: if isStaff() && request.resource.data.actor == request.auth.uid;
     }
   }
 }
