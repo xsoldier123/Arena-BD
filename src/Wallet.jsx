@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react'
 import { addDoc, collection, doc, onSnapshot, query, serverTimestamp, where, writeBatch } from 'firebase/firestore'
 import { db } from './firebase'
 import { useT } from './i18n'
-import { Ic, Copy, Field } from './ui'
+import { Ic, Copy, Field, Submit } from './ui'
+import { useBusy } from './lib'
 
 const BAL = [['dep', 'deposit', 'wallet'], ['win', 'winning', 'trophy'], ['bonus', 'bonus', 'gift'], ['locked', 'locked', 'lock']]
 const PLUS = ['deposit', 'prize', 'refund']
@@ -14,7 +15,7 @@ export default function Wallet({ me, cfg }) {
   const [f, setF] = useState({ method: 'bkash', number: '', trx: '', amount: '' })
   const [pay, setPay] = useState([])
   const [tx, setTx] = useState([])
-  const [msg, setMsg] = useState('')
+  const [busy, wrap] = useBusy()
 
   useEffect(() => {
     const mine = (c, set) => onSnapshot(query(collection(db, c), where('uid', '==', me.id)), s => set(s.docs.map(d => ({ id: d.id, ...d.data() }))))
@@ -23,27 +24,25 @@ export default function Wallet({ me, cfg }) {
   }, [me.id])
 
   const set = k => e => setF({ ...f, [k]: e.target.value })
-  const submit = async e => {
-    e.preventDefault(); setMsg('')
+  const submit = wrap(async e => {
+    e.preventDefault()
     const amt = Number(f.amount)
-    try {
-      if (mode === 'deposit') {
-        await addDoc(collection(db, 'payments'), { uid: me.id, type: 'deposit', method: f.method, trx: f.trx.trim(), amount: amt, status: 'pending', createdAt: serverTimestamp() })
-      } else {
-        const day = new Date().setHours(0, 0, 0, 0)
-        const today = pay.filter(p => p.type === 'withdraw' && p.status !== 'rejected' && (p.createdAt?.toMillis() || 0) >= day).reduce((s, p) => s + p.amount, 0)
-        const age = Date.now() - (me.createdAt?.toMillis() || Date.now())
-        if (amt < 100 || today + amt > 10000) throw new Error(t('minMax'))
-        if (amt > me.win) throw new Error(t('needWin'))
-        if (!me.wCount && (me.completed < 5 || age < 7 * 864e5)) throw new Error(t('holdRule'))
-        const b = writeBatch(db)
-        b.update(doc(db, 'users', me.id), { win: me.win - amt })
-        b.set(doc(collection(db, 'payments')), { uid: me.id, type: 'withdraw', method: f.method, number: f.number.trim(), amount: amt, status: 'pending', createdAt: serverTimestamp() })
-        await b.commit()
-      }
-      setMsg(t('sent')); setF({ ...f, trx: '', amount: '' })
-    } catch (x) { setMsg(x.message) }
-  }
+    if (mode === 'deposit') {
+      await addDoc(collection(db, 'payments'), { uid: me.id, type: 'deposit', method: f.method, trx: f.trx.trim(), amount: amt, status: 'pending', createdAt: serverTimestamp() })
+    } else {
+      const day = new Date().setHours(0, 0, 0, 0)
+      const today = pay.filter(p => p.type === 'withdraw' && p.status !== 'rejected' && (p.createdAt?.toMillis() || 0) >= day).reduce((s, p) => s + p.amount, 0)
+      const age = Date.now() - (me.createdAt?.toMillis() || Date.now())
+      if (amt < 100 || today + amt > 10000) throw new Error(t('minMax'))
+      if (amt > me.win) throw new Error(t('needWin'))
+      if (!me.wCount && (me.completed < 5 || age < 7 * 864e5)) throw new Error(t('holdRule'))
+      const b = writeBatch(db)
+      b.update(doc(db, 'users', me.id), { win: me.win - amt })
+      b.set(doc(collection(db, 'payments')), { uid: me.id, type: 'withdraw', method: f.method, number: f.number.trim(), amount: amt, status: 'pending', createdAt: serverTimestamp() })
+      await b.commit()
+    }
+    setF({ ...f, trx: '', amount: '' })
+  }, t('sent'))
 
   const rows = [...pay, ...tx].sort((a, b) => (b.createdAt?.toMillis() || 0) - (a.createdAt?.toMillis() || 0))
   return (
@@ -64,8 +63,7 @@ export default function Wallet({ me, cfg }) {
           : <Field i="phone" placeholder={t('number')} value={f.number} onChange={set('number')} required />}
         <Field i="coins" type="number" min="1" placeholder={t('amount')} value={f.amount} onChange={set('amount')} required />
         {mode === 'withdraw' && <p className="mut">{t('minMax')}</p>}
-        <button className="btn pri"><Ic n="paper-plane" /> {t('submit')}</button>
-        {msg && <p className="mut">{msg}</p>}
+        <Submit busy={busy}><Ic n="paper-plane" /> {t('submit')}</Submit>
       </form>
       <h3><Ic n="clock-rotate-left" /> {t('history')}</h3>
       {rows.map(r => (

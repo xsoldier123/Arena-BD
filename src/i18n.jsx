@@ -19,6 +19,9 @@ const D = {
     privacy: 'Privacy policy', maint: 'Server maintenance in progress. Please try again later.',
     addFriend: 'Add friend', teamHint: 'Join alone, or add friends. Entry fee is per player.', dupId: 'Player IDs must be different.',
     contact: 'Contact info', contactHint: 'Admins may use these to reach you.', saved: 'Saved',
+    pName: 'Player name', pId: 'Player ID', you: 'You', friend: 'Friend',
+    cancelMsg: 'This match was cancelled. Entry fees were refunded.', cancelled: 'Cancelled', completed: 'Completed',
+    players: 'Players', player: 'Player', reward: 'Reward', joinOk: 'Joined successfully!',
   },
   bn: {
     matches: 'ম্যাচ', wallet: 'ওয়ালেট', staff: 'স্টাফ', logout: 'লগ আউট', login: 'লগইন', signup: 'সাইন আপ',
@@ -38,6 +41,9 @@ const D = {
     privacy: 'গোপনীয়তা নীতি', maint: 'সার্ভার মেইনটেন্যান্স চলছে। কিছুক্ষণ পরে আবার চেষ্টা করুন।',
     addFriend: 'বন্ধু যোগ করুন', teamHint: 'একা যোগ দিন, অথবা বন্ধুদের যোগ করুন। এন্ট্রি ফি প্রতি জনের।', dupId: 'প্লেয়ার ID আলাদা হতে হবে।',
     contact: 'যোগাযোগের তথ্য', contactHint: 'প্রয়োজনে অ্যাডমিন এই মাধ্যমে যোগাযোগ করবেন।', saved: 'সেভ হয়েছে',
+    pName: 'প্লেয়ারের নাম', pId: 'প্লেয়ার ID', you: 'আপনি', friend: 'বন্ধু',
+    cancelMsg: 'এই ম্যাচ বাতিল করা হয়েছে। এন্ট্রি ফি ফেরত দেওয়া হয়েছে।', cancelled: 'বাতিল', completed: 'সম্পন্ন',
+    players: 'প্লেয়ার', player: 'প্লেয়ার', reward: 'পুরস্কার', joinOk: 'সফলভাবে যোগ দিয়েছেন!',
   },
 }
 

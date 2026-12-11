@@ -3,6 +3,7 @@ import { onAuthStateChanged } from 'firebase/auth'
 import { doc, onSnapshot } from 'firebase/firestore'
 import { auth, db } from './firebase'
 import { useT } from './i18n'
+import { cleanup } from './lib'
 import { Ic } from './ui'
 import Auth from './Auth'
 import Matches from './Matches'
@@ -27,7 +28,8 @@ export default function App() {
     return () => { a(); b() }
   }, [user])
 
-  if (user === undefined || (user && !me)) return <p className="pad"><Ic n="spinner fa-spin" /></p>
+  useEffect(() => { if (me && ROLES.includes(me.role)) cleanup(me) }, [me && me.role])
+  if (user === undefined || (user && !me)) return <div className="splash"><Ic n="gamepad" /><span>ARENA BD</span></div>
   if (!user) return <Auth />
   if (me.status !== 'active') return <div className="pad"><p><Ic n="ban" /> {t('suspended')}</p><p className="mut">{me.banReason}</p></div>
   const staff = ROLES.includes(me.role)
@@ -40,7 +42,7 @@ export default function App() {
         <b className="brand"><Ic n="gamepad" /> ARENA BD</b>
         <button className="ico" onClick={toggle} aria-label="Language"><Ic n="language" /> {lang === 'bn' ? 'EN' : 'বাং'}</button>
       </header>
-      <main>
+      <main key={tab}>
         {tab === 'matches' && <Matches me={me} />}
         {tab === 'wallet' && <Wallet me={me} cfg={cfg} />}
         {tab === 'profile' && <Profile me={me} cfg={cfg} />}

@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
-import { collection, doc, onSnapshot, runTransaction, serverTimestamp } from 'firebase/firestore'
+import { collection, doc, getDocs, onSnapshot, runTransaction, serverTimestamp } from 'firebase/firestore'
 import { db } from './firebase'
 import { useT } from './i18n'
-import { Ic, Copy, Modal } from './ui'
+import { Ic, Copy, Modal, Toggle, Loader, Submit } from './ui'
+import { useBusy } from './lib'
 
 const GROUP = { upcoming: ['upcoming'], live: ['live'], results: ['completed', 'cancelled'], mine: [] }
 const ICON = { upcoming: 'calendar', live: 'tower-broadcast', results: 'flag-checkered', mine: 'user-check' }
@@ -20,51 +21,83 @@ function Room({ id }) {
   ) : null
 }
 
+function Names({ id }) {
+  const { t } = useT()
+  const [rows, setRows] = useState(null)
+  useEffect(() => {
+    getDocs(collection(db, 'matches', id, 'players')).then(s => setRows(s.docs.flatMap(d => {
+      const p = d.data(), ns = (p.names || []).filter(Boolean)
+      return ns.length ? ns : [p.name]
+    })))
+  }, [id])
+  if (!rows) return <Loader />
+  return rows.length ? rows.map((x, i) => <div className="pl" key={i}><Ic n="user" /> {x}</div>) : <p className="mut">{t('empty')}</p>
+}
+
+function Result({ id }) {
+  const { t } = useT()
+  const [rows, setRows] = useState(null)
+  useEffect(() => {
+    getDocs(collection(db, 'matches', id, 'players')).then(s => setRows(s.docs.map(d => d.data()).sort((a, b) => (a.place || 999) - (b.place || 999))))
+  }, [id])
+  if (!rows) return <Loader />
+  return (
+    <div>
+      <div className="rh"><span>#</span><span>{t('player')}</span><span>{t('kills')}</span><span>{t('reward')}</span></div>
+      {rows.map((r, i) => (
+        <div className="rr" key={i}>
+          <b className={`p${r.place}`}>{r.place || '-'}</b>
+          <span>{(r.names || []).filter(Boolean).join(', ') || r.name}</span>
+          <span>{r.kills || 0}</span>
+          <b className="gold">{r.reward ? `৳${r.reward}` : '-'}</b>
+        </div>
+      ))}
+    </div>
+  )
+}
+
 function Join({ m, me, onClose }) {
   const { t } = useT()
   const max = m.size || 1
-  const [ids, setIds] = useState([''])
-  const [err, setErr] = useState('')
-  const [busy, setBusy] = useState(false)
-  const list = ids.map(s => s.trim()).filter(Boolean)
-  const set = i => e => setIds(ids.map((v, j) => (j === i ? e.target.value.trimStart() : v)))
-  const go = async e => {
-    e.preventDefault(); setErr('')
-    if (new Set(list).size < list.length) return setErr(t('dupId'))
-    setBusy(true)
-    try {
-      await runTransaction(db, async tx => {
-        const uRef = doc(db, 'users', me.id), mRef = doc(db, 'matches', m.id)
-        const pRef = doc(db, 'matches', m.id, 'players', me.id), jRef = doc(db, 'users', me.id, 'joins', m.id)
-        const [u, mm, p] = await Promise.all([tx.get(uRef), tx.get(mRef), tx.get(pRef)])
-        if (p.exists()) { tx.set(jRef, { at: serverTimestamp() }); return }
-        const d = u.data(), x = mm.data(), n = list.length, c = x.fee * n
-        if (x.joined + n > x.max) throw new Error(t('full'))
-        if (d.dep < c) throw new Error(t('needDep'))
-        tx.update(uRef, { dep: d.dep - c, locked: d.locked + c, joined: (d.joined || 0) + 1 })
-        tx.update(mRef, { joined: x.joined + n })
-        tx.set(pRef, { name: d.name, ids: list, joinedAt: serverTimestamp() })
-        tx.set(jRef, { at: serverTimestamp() })
-        tx.set(doc(collection(db, 'tx')), { uid: me.id, type: 'entry', amount: -c, ref: m.id, createdAt: serverTimestamp() })
-      })
-      onClose()
-    } catch (x) { setErr(x.message); setBusy(false) }
-  }
+  const [ps, setPs] = useState([{ name: '', id: '' }])
+  const [busy, wrap] = useBusy()
+  const list = ps.map(p => ({ name: p.name.trim(), id: p.id.trim() })).filter(p => p.id)
+  const set = (i, k) => e => setPs(ps.map((v, j) => (j === i ? { ...v, [k]: e.target.value.trimStart() } : v)))
+  const go = wrap(async e => {
+    e.preventDefault()
+    if (new Set(list.map(p => p.id)).size < list.length) throw new Error(t('dupId'))
+    await runTransaction(db, async tx => {
+      const uRef = doc(db, 'users', me.id), mRef = doc(db, 'matches', m.id)
+      const pRef = doc(db, 'matches', m.id, 'players', me.id), jRef = doc(db, 'users', me.id, 'joins', m.id)
+      const [u, mm, p] = await Promise.all([tx.get(uRef), tx.get(mRef), tx.get(pRef)])
+      if (p.exists()) { tx.set(jRef, { at: serverTimestamp() }); return }
+      const d = u.data(), x = mm.data(), k = list.length, c = x.fee * k
+      if (x.joined + k > x.max) throw new Error(t('full'))
+      if (d.dep < c) throw new Error(t('needDep'))
+      tx.update(uRef, { dep: d.dep - c, locked: d.locked + c, joined: (d.joined || 0) + 1 })
+      tx.update(mRef, { joined: x.joined + k })
+      tx.set(pRef, { name: d.name, ids: list.map(p => p.id), names: list.map(p => p.name), joinedAt: serverTimestamp() })
+      tx.set(jRef, { at: serverTimestamp() })
+      tx.set(doc(collection(db, 'tx')), { uid: me.id, type: 'entry', amount: -c, ref: m.id, createdAt: serverTimestamp() })
+    })
+    onClose()
+  }, t('joinOk'))
   return (
-    <Modal title={m.title} onClose={onClose}>
+    <Modal title={m.title} onClose={onClose} sticky>
       <form onSubmit={go}>
-        {ids.map((v, i) => (
-          <label key={i}>{i ? `${t('friendId')} ${i}` : t('playerId')}
+        {ps.map((p, i) => (
+          <div key={i}>
+            <span className="lbl">{i ? `${t('friend')} ${i}` : t('you')}</span>
             <div className="row" style={{ margin: '4px 0 10px' }}>
-              <input value={v} onChange={set(i)} required={!i} />
-              {i > 0 && <button type="button" className="ico" onClick={() => setIds(ids.filter((_, j) => j !== i))} aria-label="Remove"><Ic n="xmark" /></button>}
+              <input placeholder={t('pName')} value={p.name} onChange={set(i, 'name')} required={!i || !!p.id} />
+              <input placeholder={t('pId')} value={p.id} onChange={set(i, 'id')} required={!i || !!p.name} />
+              {i > 0 && <button type="button" className="ico" onClick={() => setPs(ps.filter((_, j) => j !== i))} aria-label="Remove"><Ic n="xmark" /></button>}
             </div>
-          </label>
+          </div>
         ))}
-        {ids.length < max && <button type="button" className="btn" style={{ marginBottom: 10 }} onClick={() => setIds([...ids, ''])}><Ic n="user-plus" /> {t('addFriend')}</button>}
+        {ps.length < max && <button type="button" className="btn" style={{ marginBottom: 10 }} onClick={() => setPs([...ps, { name: '', id: '' }])}><Ic n="user-plus" /> {t('addFriend')}</button>}
         {max > 1 && <p className="mut">{t('teamHint')}</p>}
-        {err && <p className="err"><Ic n="triangle-exclamation" /> {err}</p>}
-        <button className="btn pri" disabled={busy}><Ic n="gamepad" /> {t('join')} ৳{m.fee * Math.max(1, list.length)}</button>
+        <Submit busy={busy}><Ic n="gamepad" /> {t('join')} ৳{m.fee * Math.max(1, list.length)}</Submit>
       </form>
     </Modal>
   )
@@ -72,13 +105,16 @@ function Join({ m, me, onClose }) {
 
 function Details({ m, joined, onJoin, onClose }) {
   const { t } = useT()
-  const rows = [['calendar', new Date(m.time).toLocaleString()], ['map', m.map], ['code-branch', m.version], ['users', m.type || 'solo'],
+  const rows = [['gamepad', m.game], ['calendar', new Date(m.time).toLocaleString()], ['map', m.map], ['code-branch', m.version], ['users', m.type || 'solo'],
     ['ticket', `৳${m.fee}`], ['trophy', `৳${pool(m)}`], ['user-group', `${m.joined}/${m.max}`]]
   return (
     <Modal title={m.title} onClose={onClose}>
-      {rows.map(([i, v]) => <div className="line" key={i}><Ic n={i} /><span>{v}</span></div>)}
+      {m.status === 'cancelled' && <div className="note"><Ic n="ban" /> {t('cancelMsg')}</div>}
+      {rows.filter(r => r[1]).map(([i, v]) => <div className="line" key={i}><Ic n={i} /><span>{v}</span></div>)}
       {joined && m.released && <Room id={m.id} />}
-      {m.rules && <><h3>{t('rules')}</h3><p className="pre">{m.rules}</p></>}
+      {m.status === 'completed' && <Toggle title={t('results')} open><Result id={m.id} /></Toggle>}
+      {['upcoming', 'live'].includes(m.status) && <Toggle title={`${t('players')} (${m.joined})`}><Names id={m.id} /></Toggle>}
+      {m.rules && <Toggle title={t('rules')}><p className="pre">{m.rules}</p></Toggle>}
       {m.status === 'upcoming' && !joined && <button className="btn pri" onClick={onJoin}><Ic n="gamepad" /> {t('join')}</button>}
     </Modal>
   )
@@ -86,7 +122,7 @@ function Details({ m, joined, onJoin, onClose }) {
 
 export default function Matches({ me }) {
   const { t } = useT()
-  const [list, setList] = useState([])
+  const [list, setList] = useState(null)
   const [mine, setMine] = useState(new Set())
   const [tab, setTab] = useState('upcoming')
   const [open, setOpen] = useState(null)
@@ -96,21 +132,24 @@ export default function Matches({ me }) {
     const b = onSnapshot(collection(db, 'users', me.id, 'joins'), s => setMine(new Set(s.docs.map(d => d.id))))
     return () => { a(); b() }
   }, [me.id])
-  const shown = list.filter(m => (tab === 'mine' ? mine.has(m.id) : GROUP[tab].includes(m.status)))
-  const cur = list.find(m => m.id === open)
+  const shown = (list || []).filter(m => (tab === 'mine' ? mine.has(m.id) : GROUP[tab].includes(m.status)))
+  const cur = (list || []).find(m => m.id === open)
   return (
     <>
       <div className="tabs">
         {Object.keys(GROUP).map(k => <button key={k} className={`btn ${tab === k ? 'on' : ''}`} onClick={() => setTab(k)}><Ic n={ICON[k]} /> {t(k)}</button>)}
       </div>
-      {shown.length ? shown.map(m => (
+      {!list ? [1, 2, 3].map(i => <div key={i} className="card sk" />) : shown.length ? shown.map(m => (
         <div className="card tap" key={m.id} onClick={() => setOpen(m.id)}>
-          <div className="row"><b><Ic n="gamepad" /> {m.title}</b><span className="badge">{m.type || 'solo'}</span></div>
+          <div className="row"><b><Ic n="gamepad" /> {m.title}</b><span className="badge">{[m.game, m.type || 'solo'].filter(Boolean).join(' - ')}</span></div>
           <div className="mut"><Ic n="calendar" /> {new Date(m.time).toLocaleString()}</div>
           <div className="row"><span><Ic n="ticket" /> ৳{m.fee}</span><b className="gold"><Ic n="trophy" /> ৳{pool(m)}</b></div>
-          <div className="bar"><span style={{ width: `${Math.min(100, (m.joined / m.max) * 100)}%` }} /></div>
+          {m.status === 'cancelled' && <div className="note"><Ic n="ban" /> {t('cancelMsg')}</div>}
+          {m.status === 'upcoming' && <div className="bar"><span style={{ width: `${Math.min(100, (m.joined / m.max) * 100)}%` }} /></div>}
           <div className="row">
-            <small className="mut">{m.max - m.joined} {t('left')}</small>
+            {m.status === 'upcoming'
+              ? <small className="mut">{m.max - m.joined} {t('left')}</small>
+              : <span className={`badge ${m.status === 'cancelled' ? 'bad' : 'ok'}`}>{t(m.status)}</span>}
             {mine.has(m.id)
               ? <span className="badge ok"><Ic n="check" /> {t('joined')}</span>
               : m.status === 'upcoming' && <button className="btn pri" onClick={e => { e.stopPropagation(); setJoining(m) }}><Ic n="gamepad" /> {t('join')}</button>}

@@ -11,9 +11,12 @@ Players pay an entry fee from their deposit balance to join esports matches and 
 - Three admin roles (set `role` on the user doc, or later from Admin -> Users):
   - `admin` Main Admin: everything, plus roles, users, app settings, maintenance mode
   - `finance` Co-Admin 2: approve/reject deposits and withdrawals only
-  - `matchadmin` Co-Admin 3: matches, results, refunds, ban/unban users
-- Result entry format: `gameID:prize:kills, gameID:prize:kills` (one entry per team, any team member's game ID)
+  - `matchadmin` Co-Admin 3: matches (saved game list), result sheet, refunds, ban/unban users
+- Result sheet: every joined team listed with place, kills and reward (prize-by-place autofill); save a draft, then publish to pay winners
 - Firestore rules enforce balances, one join per user and role permissions
+- Toast messages for every success or error, loading spinners on buttons, skeleton cards while data loads
+- Admin -> Matches: Active/History tabs, players toggle, delete finished matches, Export JSON (this month, last month or custom dates)
+- Auto cleanup (runs when a finance or match admin opens the app, at most every 6 hours): money history older than 30 days and finished matches older than 3 months are deleted. There is no server, so if nobody with those roles opens the app, nothing is deleted.
 
 ## Not built yet
 Phone OTP, username/phone login, 2FA, push notifications, auto-cancel, referral, leaderboard, support ticket inbox, analytics, device/IP anti-cheat.
