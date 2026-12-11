@@ -1,18 +1,21 @@
 import { useEffect, useState } from 'react'
 import { collection, doc, getDocs, increment, limit, onSnapshot, orderBy, query, serverTimestamp, where, writeBatch } from 'firebase/firestore'
 import { db } from './firebase'
-import { Ic, Field } from './ui'
+import { Ic, Field, Modal } from './ui'
 
 const SIZE = { solo: 1, duo: 2, squad: 4 }
-const blank = { title: '', game: '', time: '', type: 'solo', fee: '', prizeMode: 'fixed', prizeValue: '', max: 50, map: '', version: '', how: '', rules: '' }
+const blank = { title: '', game: '', time: '', type: 'solo', fee: '', prizeMode: 'fixed', prizeValue: '', max: 50, map: '', version: '', rules: '' }
 const NUM = ['fee', 'prizeValue', 'max']
 const FORM = [['title', 'Title'], ['game', 'Game'], ['time', 'Start time', 'datetime-local'], ['type', 'Match type', ['solo', 'duo', 'squad']],
   ['fee', 'Entry fee per player (৳)', 'number'], ['prizeMode', 'Prize mode', ['fixed', 'percent']], ['prizeValue', 'Prize (৳ or %)', 'number'],
-  ['max', 'Max players', 'number'], ['map', 'Map'], ['version', 'Version'], ['how', 'How to play', 'area'], ['rules', 'Rules', 'area']]
+  ['max', 'Max players', 'number'], ['map', 'Map'], ['version', 'Version'], ['rules', 'Rules', 'area']]
 const SET = [['bkash', 'bKash number'], ['nagad', 'Nagad number'], ['rocket', 'Rocket number'], ['whatsapp', 'Helpline WhatsApp (with country code)'],
   ['howToUse', 'How to use app (video link)'], ['howToDownload', 'How to download app (link)'], ['ticketMsg', 'Support / ticket message', 1],
   ['about', 'About us', 1], ['terms', 'Terms and conditions', 1], ['privacy', 'Privacy policy', 1]]
 
+const n = p => (p.ids || []).length || p.size || 1
+const CT = [['facebook', v => (v.startsWith('http') ? v : `https://facebook.com/${v}`)], ['instagram', v => `https://instagram.com/${v.replace('@', '')}`],
+  ['whatsapp', v => `https://wa.me/${v.replace(/\D/g, '')}`], ['telegram', v => `https://t.me/${v.replace('@', '')}`]]
 const pool = m => (m.prizeMode === 'percent' ? Math.floor(m.joined * m.fee * m.prizeValue / 100) : m.prizeValue)
 const list = s => s.docs.map(d => ({ id: d.id, ...d.data() }))
 const audit = (b, me, action, target, before, after) => b.set(doc(collection(db, 'audit')), { actor: me.id, role: me.role, action, target, before, after, createdAt: serverTimestamp() })
@@ -62,6 +65,8 @@ function Teams({ id }) {
 function MatchAdmin({ me }) {
   const [ms, setMs] = useState([])
   const [m, setM] = useState(blank)
+  const [show, setShow] = useState(false)
+  const [open, setOpen] = useState(null)
   const [err, run] = useErr()
   useEffect(() => onSnapshot(collection(db, 'matches'), s => setMs(list(s))), [])
   const upd = k => e => setM({ ...m, [k]: e.target.value })
@@ -73,7 +78,7 @@ function MatchAdmin({ me }) {
     NUM.forEach(k => (d[k] = Number(m[k])))
     const b = writeBatch(db), r = doc(collection(db, 'matches'))
     b.set(r, d); audit(b, me, 'add_match', r.id, null, m.title)
-    await b.commit(); setM(blank)
+    await b.commit(); setM(blank); setShow(false)
   })
   const release = run(async x => {
     const id = prompt('Room ID'), pass = id && prompt('Room password')
@@ -87,7 +92,7 @@ function MatchAdmin({ me }) {
   const cancel = run(async x => {
     const b = writeBatch(db), ts = await teams(x)
     ts.forEach(p => {
-      const c = x.fee * p.size
+      const c = x.fee * n(p)
       b.update(doc(db, 'users', p.id), { dep: increment(c), locked: increment(-c) })
       entry(b, p.id, 'refund', c, x.id)
     })
@@ -103,8 +108,8 @@ function MatchAdmin({ me }) {
     if (total > pool(x)) throw new Error('Prizes exceed pool: ' + pool(x))
     const b = writeBatch(db), ts = await teams(x)
     ts.forEach(p => {
-      const [prize = 0, kills = 0] = p.ids.map(i => res[i]).find(Boolean) || []
-      b.update(doc(db, 'users', p.id), { locked: increment(-x.fee * p.size), completed: increment(1), kills: increment(kills), ...(prize && { win: increment(prize), wins: increment(1) }) })
+      const [prize = 0, kills = 0] = (p.ids || []).map(i => res[i]).find(Boolean) || []
+      b.update(doc(db, 'users', p.id), { locked: increment(-x.fee * n(p)), completed: increment(1), kills: increment(kills), ...(prize && { win: increment(prize), wins: increment(1) }) })
       if (prize) entry(b, p.id, 'prize', prize, x.id)
     })
     b.update(doc(db, 'matches', x.id), { status: 'completed', revenue: x.joined * x.fee - total })
@@ -114,30 +119,43 @@ function MatchAdmin({ me }) {
 
   return (
     <>
+      <button className="btn pri" style={{ marginBottom: 12 }} onClick={() => setShow(true)}><Ic n="plus" /> New match</button>
       {err && <p className="err">{err}</p>}
-      {ms.filter(x => ['upcoming', 'live'].includes(x.status)).map(x => (
+      {ms.filter(x => ['upcoming', 'live'].includes(x.status)).sort((a, b) => a.time - b.time).map(x => (
         <div className="card" key={x.id}>
-          <div className="row"><b>{x.title}</b><span className="mut">{x.joined}/{x.max} ({x.type})</span></div>
-          <Teams id={x.id} />
-          <div className="row" style={{ marginTop: 10 }}>
-            {x.status === 'upcoming' && <button className="btn" onClick={() => release(x)}><Ic n="key" /> Room</button>}
-            <button className="btn" onClick={() => complete(x)}><Ic n="flag-checkered" /> Result</button>
-            <button className="btn" onClick={() => cancel(x)}><Ic n="rotate-left" /> Cancel</button>
+          <div className="row tap" onClick={() => setOpen(open === x.id ? null : x.id)}>
+            <b>{x.title}</b>
+            <span className="mut">{x.joined}/{x.max} <Ic n={open === x.id ? 'chevron-up' : 'chevron-down'} /></span>
           </div>
+          {open === x.id && (
+            <>
+              <div className="mut"><Ic n="calendar" /> {new Date(x.time).toLocaleString()} ({x.type}, {x.status})</div>
+              <Teams id={x.id} />
+              <div className="row" style={{ marginTop: 10 }}>
+                {x.status === 'upcoming' && <button className="btn" onClick={() => release(x)}><Ic n="key" /> Room</button>}
+                <button className="btn" onClick={() => complete(x)}><Ic n="flag-checkered" /> Result</button>
+                <button className="btn" onClick={() => cancel(x)}><Ic n="rotate-left" /> Cancel</button>
+              </div>
+            </>
+          )}
         </div>
       ))}
-      <h3><Ic n="plus" /> New match</h3>
-      <form className="card" onSubmit={add}>
-        {FORM.map(([k, l, o]) => (
-          <label key={k}>{l}
-            {Array.isArray(o)
-              ? <select value={m[k]} onChange={upd(k)}>{o.map(x => <option key={x}>{x}</option>)}</select>
-              : o === 'area' ? <textarea value={m[k]} onChange={upd(k)} />
-              : <input type={o || 'text'} value={m[k]} onChange={upd(k)} required={k !== 'version'} />}
-          </label>
-        ))}
-        <button className="btn pri"><Ic n="floppy-disk" /> Publish match</button>
-      </form>
+      {show && (
+        <Modal title="New match" onClose={() => setShow(false)}>
+          <form onSubmit={add}>
+            {FORM.map(([k, l, o]) => (
+              <label key={k}>{l}
+                {Array.isArray(o)
+                  ? <select value={m[k]} onChange={upd(k)}>{o.map(x => <option key={x}>{x}</option>)}</select>
+                  : o === 'area' ? <textarea value={m[k]} onChange={upd(k)} />
+                  : <input type={o || 'text'} value={m[k]} onChange={upd(k)} required={k !== 'version'} />}
+              </label>
+            ))}
+            {err && <p className="err">{err}</p>}
+            <button className="btn pri"><Ic n="floppy-disk" /> Publish match</button>
+          </form>
+        </Modal>
+      )}
     </>
   )
 }
@@ -168,6 +186,9 @@ function Users({ me }) {
           <div className="row"><b>{u.name}</b><span className={`badge ${u.status === 'active' ? 'ok' : 'bad'}`}>{u.status}</span></div>
           <div className="mut">{u.email} ({u.referCode})</div>
           <div className="mut">Deposit ৳{u.dep} / Winning ৳{u.win}</div>
+          <div className="row" style={{ justifyContent: 'flex-start', margin: '6px 0' }}>
+            {CT.map(([k, f]) => u.contacts?.[k] && <a key={k} className="chip" href={f(u.contacts[k])} target="_blank" rel="noreferrer"><Ic b n={k} /> {u.contacts[k]}</a>)}
+          </div>
           <div className="row" style={{ marginTop: 8 }}>
             {me.role === 'admin' && (
               <select value={u.role} onChange={e => act(u, { role: e.target.value }, 'role')}>

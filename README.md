@@ -6,8 +6,8 @@ Players pay an entry fee from their deposit balance to join esports matches and 
 ## What works now
 - Email + Google sign-in, mandatory 18+ checkbox, Bengali/English toggle, FontAwesome icons
 - Wallet: 4 balances, manual bKash/Nagad/Rocket deposit (tap-to-copy number, Trx ID or phone) and withdraw, history with date and time
-- Matches: Upcoming / Live / Results / Mine tabs, details sheet (how to play, rules), join solo/duo/squad with teammate IDs, copyable room ID and password
-- Profile: matches joined, kills, wins, edit name, help links, About/Terms/Privacy, logout
+- Matches: Upcoming / Live / Results / Mine tabs, details sheet (how to play, rules), join solo/duo/squad alone or with friends (fee per player), copyable room ID and password
+- Profile: matches joined, kills, wins, edit name, contact IDs (Facebook, Instagram, WhatsApp, Telegram), help links, About/Terms/Privacy, logout
 - Three admin roles (set `role` on the user doc, or later from Admin -> Users):
   - `admin` Main Admin: everything, plus roles, users, app settings, maintenance mode
   - `finance` Co-Admin 2: approve/reject deposits and withdrawals only

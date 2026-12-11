@@ -17,6 +17,8 @@ const D = {
     playerId: 'Your player ID', friendId: 'Friend player ID', joinedM: 'Matches joined', kills: 'Kills', wins: 'Wins', edit: 'Edit', save: 'Save',
     howToUse: 'How to use', howToDownload: 'Download app', whatsapp: 'Helpline (WhatsApp)', about: 'About us', terms: 'Terms and conditions',
     privacy: 'Privacy policy', maint: 'Server maintenance in progress. Please try again later.',
+    addFriend: 'Add friend', teamHint: 'Join alone, or add friends. Entry fee is per player.', dupId: 'Player IDs must be different.',
+    contact: 'Contact info', contactHint: 'Admins may use these to reach you.', saved: 'Saved',
   },
   bn: {
     matches: 'ম্যাচ', wallet: 'ওয়ালেট', staff: 'স্টাফ', logout: 'লগ আউট', login: 'লগইন', signup: 'সাইন আপ',
@@ -34,6 +36,8 @@ const D = {
     playerId: 'আপনার প্লেয়ার ID', friendId: 'বন্ধুর প্লেয়ার ID', joinedM: 'ম্যাচ খেলেছেন', kills: 'কিল', wins: 'জয়', edit: 'এডিট', save: 'সেভ',
     howToUse: 'কীভাবে ব্যবহার করবেন', howToDownload: 'অ্যাপ ডাউনলোড', whatsapp: 'হেল্পলাইন (WhatsApp)', about: 'আমাদের সম্পর্কে', terms: 'শর্তাবলী',
     privacy: 'গোপনীয়তা নীতি', maint: 'সার্ভার মেইনটেন্যান্স চলছে। কিছুক্ষণ পরে আবার চেষ্টা করুন।',
+    addFriend: 'বন্ধু যোগ করুন', teamHint: 'একা যোগ দিন, অথবা বন্ধুদের যোগ করুন। এন্ট্রি ফি প্রতি জনের।', dupId: 'প্লেয়ার ID আলাদা হতে হবে।',
+    contact: 'যোগাযোগের তথ্য', contactHint: 'প্রয়োজনে অ্যাডমিন এই মাধ্যমে যোগাযোগ করবেন।', saved: 'সেভ হয়েছে',
   },
 }
 

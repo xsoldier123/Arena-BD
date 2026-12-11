@@ -22,36 +22,49 @@ function Room({ id }) {
 
 function Join({ m, me, onClose }) {
   const { t } = useT()
-  const [ids, setIds] = useState(Array(m.size || 1).fill(''))
+  const max = m.size || 1
+  const [ids, setIds] = useState([''])
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
-  const set = i => e => setIds(ids.map((v, j) => (j === i ? e.target.value : v)))
+  const list = ids.map(s => s.trim()).filter(Boolean)
+  const set = i => e => setIds(ids.map((v, j) => (j === i ? e.target.value.trimStart() : v)))
   const go = async e => {
-    e.preventDefault(); setErr(''); setBusy(true)
+    e.preventDefault(); setErr('')
+    if (new Set(list).size < list.length) return setErr(t('dupId'))
+    setBusy(true)
     try {
       await runTransaction(db, async tx => {
-        const uRef = doc(db, 'users', me.id), mRef = doc(db, 'matches', m.id), pRef = doc(db, 'matches', m.id, 'players', me.id)
+        const uRef = doc(db, 'users', me.id), mRef = doc(db, 'matches', m.id)
+        const pRef = doc(db, 'matches', m.id, 'players', me.id), jRef = doc(db, 'users', me.id, 'joins', m.id)
         const [u, mm, p] = await Promise.all([tx.get(uRef), tx.get(mRef), tx.get(pRef)])
-        if (p.exists()) return
-        const d = u.data(), x = mm.data(), cost = x.fee * ids.length
-        if (x.joined + ids.length > x.max) throw new Error(t('full'))
-        if (d.dep < cost) throw new Error(t('needDep'))
-        tx.update(uRef, { dep: d.dep - cost, locked: d.locked + cost, joined: (d.joined || 0) + 1 })
-        tx.update(mRef, { joined: x.joined + ids.length })
-        tx.set(pRef, { name: d.name, ids: ids.map(s => s.trim()), size: ids.length, joinedAt: serverTimestamp() })
-        tx.set(doc(db, 'users', me.id, 'joins', m.id), { at: serverTimestamp() })
-        tx.set(doc(collection(db, 'tx')), { uid: me.id, type: 'entry', amount: -cost, ref: m.id, createdAt: serverTimestamp() })
+        if (p.exists()) { tx.set(jRef, { at: serverTimestamp() }); return }
+        const d = u.data(), x = mm.data(), n = list.length, c = x.fee * n
+        if (x.joined + n > x.max) throw new Error(t('full'))
+        if (d.dep < c) throw new Error(t('needDep'))
+        tx.update(uRef, { dep: d.dep - c, locked: d.locked + c, joined: (d.joined || 0) + 1 })
+        tx.update(mRef, { joined: x.joined + n })
+        tx.set(pRef, { name: d.name, ids: list, joinedAt: serverTimestamp() })
+        tx.set(jRef, { at: serverTimestamp() })
+        tx.set(doc(collection(db, 'tx')), { uid: me.id, type: 'entry', amount: -c, ref: m.id, createdAt: serverTimestamp() })
       })
       onClose()
-    } catch (x) { setErr(x.message) }
-    setBusy(false)
+    } catch (x) { setErr(x.message); setBusy(false) }
   }
   return (
     <Modal title={m.title} onClose={onClose}>
       <form onSubmit={go}>
-        {ids.map((v, i) => <label key={i}>{i ? `${t('friendId')} ${i}` : t('playerId')}<input value={v} onChange={set(i)} required /></label>)}
-        {err && <p className="err">{err}</p>}
-        <button className="btn pri" disabled={busy}><Ic n="gamepad" /> {t('join')} ৳{m.fee * ids.length}</button>
+        {ids.map((v, i) => (
+          <label key={i}>{i ? `${t('friendId')} ${i}` : t('playerId')}
+            <div className="row" style={{ margin: '4px 0 10px' }}>
+              <input value={v} onChange={set(i)} required={!i} />
+              {i > 0 && <button type="button" className="ico" onClick={() => setIds(ids.filter((_, j) => j !== i))} aria-label="Remove"><Ic n="xmark" /></button>}
+            </div>
+          </label>
+        ))}
+        {ids.length < max && <button type="button" className="btn" style={{ marginBottom: 10 }} onClick={() => setIds([...ids, ''])}><Ic n="user-plus" /> {t('addFriend')}</button>}
+        {max > 1 && <p className="mut">{t('teamHint')}</p>}
+        {err && <p className="err"><Ic n="triangle-exclamation" /> {err}</p>}
+        <button className="btn pri" disabled={busy}><Ic n="gamepad" /> {t('join')} ৳{m.fee * Math.max(1, list.length)}</button>
       </form>
     </Modal>
   )
@@ -65,7 +78,6 @@ function Details({ m, joined, onJoin, onClose }) {
     <Modal title={m.title} onClose={onClose}>
       {rows.map(([i, v]) => <div className="line" key={i}><Ic n={i} /><span>{v}</span></div>)}
       {joined && m.released && <Room id={m.id} />}
-      {m.how && <><h3>{t('how')}</h3><p className="pre">{m.how}</p></>}
       {m.rules && <><h3>{t('rules')}</h3><p className="pre">{m.rules}</p></>}
       {m.status === 'upcoming' && !joined && <button className="btn pri" onClick={onJoin}><Ic n="gamepad" /> {t('join')}</button>}
     </Modal>

@@ -61,3 +61,5 @@ h3{margin:6px 0 10px;font-size:17px}
 .back{position:fixed;inset:0;background:#000a;display:flex;align-items:flex-end;z-index:5}
 .sheet{width:100%;max-width:560px;margin:auto;max-height:88vh;overflow:auto;background:var(--card);border-radius:20px 20px 0 0;padding:16px}
 :focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+a.chip{text-decoration:none}
+.err i{margin-right:4px}

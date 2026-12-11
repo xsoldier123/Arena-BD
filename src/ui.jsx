@@ -1,7 +1,7 @@
 import { useState } from 'react'
 
-export const Ic = ({ n }) => <i className={`fa-solid fa-${n}`} aria-hidden="true" />
-export const Field = ({ i, ...p }) => <div className="in"><Ic n={i} /><input {...p} /></div>
+export const Ic = ({ n, b }) => <i className={`fa-${b ? 'brands' : 'solid'} fa-${n}`} aria-hidden="true" />
+export const Field = ({ i, b, ...p }) => <div className="in"><Ic n={i} b={b} /><input {...p} /></div>
 
 export function Copy({ text, label }) {
   const [ok, setOk] = useState(false)
