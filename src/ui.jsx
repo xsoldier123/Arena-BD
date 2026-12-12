@@ -79,7 +79,7 @@ export function Ask({ title, text, fields = [], ok = 'OK', done = 'Done', onSubm
     <Modal title={title} onClose={onClose}>
       <form onSubmit={go}>
         {text && <p className="mut">{text}</p>}
-        {fields.map(([k, l]) => <label key={k}>{l}<input value={v[k] || ''} onChange={e => setV({ ...v, [k]: e.target.value })} required /></label>)}
+        {fields.map(([k, l, opt]) => <label key={k}>{l}<input value={v[k] || ''} onChange={e => setV({ ...v, [k]: e.target.value })} required={!opt} /></label>)}
         <Submit busy={busy}>{ok}</Submit>
       </form>
     </Modal>

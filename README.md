@@ -17,6 +17,11 @@ Players pay an entry fee from their deposit balance to join esports matches and 
 - Toast messages for every success or error, loading spinners on buttons, skeleton cards while data loads
 - Admin -> Matches: Active/History tabs, players toggle, delete finished matches, Export JSON (this month, last month or custom dates)
 - Auto cleanup (runs when a finance or match admin opens the app, at most every 6 hours): money history older than 30 days and finished matches older than 3 months are deleted. There is no server, so if nobody with those roles opens the app, nothing is deleted.
+- Landing page for visitors (features, how to play, download buttons, sign up and log in). The Play Store and APK links come from Admin -> Settings (press Save once so they publish to the public config).
+- Every match gets a random unique Match ID. Admins can search by Match ID, player name or player ID, see each player's email and ban cheaters.
+- Release room can include a YouTube or Facebook live link. Room details disappear once results are published.
+- New match: minimum players and optional auto-cancel with full refund. Auto-cancel only runs while a match admin has the app open.
+- User status: active, inactive (set automatically after 30 days without a visit, or by an admin) and banned with a reason. Inactive users become active again when they open the app.
 
 ## Not built yet
 Phone OTP, username/phone login, 2FA, push notifications, auto-cancel, referral, leaderboard, support ticket inbox, analytics, device/IP anti-cheat.

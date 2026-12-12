@@ -22,6 +22,8 @@ const D = {
     pName: 'Player name', pId: 'Player ID', you: 'You', friend: 'Friend',
     cancelMsg: 'This match was cancelled. Entry fees were refunded.', cancelled: 'Cancelled', completed: 'Completed',
     players: 'Players', player: 'Player', reward: 'Reward', joinOk: 'Joined successfully!',
+    watch: 'Watch live', mid: 'Match ID', back: 'Back', welcomeBack: 'Welcome back! Your account is active again.',
+    minNote: 'Cancelled and refunded automatically if fewer than {n} players join.',
   },
   bn: {
     matches: 'ম্যাচ', wallet: 'ওয়ালেট', staff: 'স্টাফ', logout: 'লগ আউট', login: 'লগইন', signup: 'সাইন আপ',
@@ -44,6 +46,8 @@ const D = {
     pName: 'প্লেয়ারের নাম', pId: 'প্লেয়ার ID', you: 'আপনি', friend: 'বন্ধু',
     cancelMsg: 'এই ম্যাচ বাতিল করা হয়েছে। এন্ট্রি ফি ফেরত দেওয়া হয়েছে।', cancelled: 'বাতিল', completed: 'সম্পন্ন',
     players: 'প্লেয়ার', player: 'প্লেয়ার', reward: 'পুরস্কার', joinOk: 'সফলভাবে যোগ দিয়েছেন!',
+    watch: 'লাইভ দেখুন', mid: 'ম্যাচ ID', back: 'পিছনে', welcomeBack: 'স্বাগতম! আপনার অ্যাকাউন্ট আবার সক্রিয় হয়েছে।',
+    minNote: '{n} জনের কম প্লেয়ার যোগ দিলে ম্যাচ বাতিল হবে এবং টাকা ফেরত দেওয়া হবে।',
   },
 }
 

@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react'
 import { collection, doc, increment, limit, onSnapshot, orderBy, query, where, writeBatch } from 'firebase/firestore'
 import { db } from './firebase'
-import { Ic, Field, Ask, AB, Loader } from './ui'
-import { list, audit, entry, attempt } from './lib'
+import { Ic, Field, Ask, AB, Loader, Toggle } from './ui'
+import { list, audit, entry, attempt, setStatus } from './lib'
 import MatchAdmin from './MatchAdmin'
 
 const SET = [['bkash', 'bKash number'], ['nagad', 'Nagad number'], ['rocket', 'Rocket number'], ['whatsapp', 'Helpline WhatsApp (with country code)'],
-  ['howToUse', 'How to use app (video link)'], ['howToDownload', 'How to download app (link)'], ['ticketMsg', 'Support / ticket message', 1],
+  ['howToUse', 'How to use app (video link)'], ['howToDownload', 'How to install guide (video link)'], ['playStore', 'Google Play link'], ['apk', 'APK download link'],
   ['about', 'About us', 1], ['terms', 'Terms and conditions', 1], ['privacy', 'Privacy policy', 1]]
 const CT = [['facebook', v => (v.startsWith('http') ? v : `https://facebook.com/${v}`)], ['instagram', v => `https://instagram.com/${v.replace('@', '')}`],
   ['whatsapp', v => `https://wa.me/${v.replace(/\D/g, '')}`], ['telegram', v => `https://t.me/${v.replace('@', '')}`]]
@@ -47,37 +47,43 @@ function Users({ me }) {
   const [q, setQ] = useState('')
   const [ask, setAsk] = useState(null)
   useEffect(() => onSnapshot(query(collection(db, 'users'), orderBy('createdAt', 'desc'), limit(100)), s => setRows(list(s))), [])
-  const act = async (u, patch, action) => {
+  const role = async (u, r) => {
     const b = writeBatch(db)
-    b.update(doc(db, 'users', u.id), patch)
-    audit(b, me, action, u.id, `${u.status}/${u.role}`, JSON.stringify(patch))
+    b.update(doc(db, 'users', u.id), { role: r })
+    audit(b, me, 'role', u.id, u.role, r)
     await b.commit()
   }
-  const ban = u => setAsk({ title: 'Ban user', fields: [['reason', 'Reason (the user will see it)']], ok: 'Ban', done: 'User banned', onSubmit: v => act(u, { status: 'banned', banReason: v.reason }, 'ban') })
+  const status = (u, st) => st === 'banned'
+    ? setAsk({ title: `Ban ${u.name}?`, fields: [['reason', 'Reason (the user will see it)']], ok: 'Ban', done: 'User banned', onSubmit: v => setStatus(me, u, 'banned', v.reason) })
+    : attempt(() => setStatus(me, u, st), `User is now ${st}`)
   if (!rows) return <Loader />
   const shown = rows.filter(u => `${u.name} ${u.email} ${u.referCode}`.toLowerCase().includes(q.toLowerCase()))
+  const at = d => (d ? d.toDate().toLocaleString() : '-')
   return (
     <>
       <Field i="magnifying-glass" placeholder="Search name, email or ID" value={q} onChange={e => setQ(e.target.value)} />
       {shown.map(u => (
-        <div className="card" key={u.id}>
-          <div className="row"><b>{u.name}</b><span className={`badge ${u.status === 'active' ? 'ok' : 'bad'}`}>{u.status}</span></div>
-          <div className="mut">{u.email} ({u.referCode})</div>
-          <div className="mut">Deposit ৳{u.dep} / Winning ৳{u.win}</div>
+        <Toggle key={u.id} title={<><b>{u.name}</b> <span className={`badge ${u.status === 'banned' ? 'bad' : u.status === 'inactive' ? '' : 'ok'}`}>{u.status || 'active'}</span><span className="mut" style={{ display: 'block' }}>{u.email}</span></>}>
+          <div className="mut">ID {u.referCode}, role {u.role}</div>
+          <div className="mut">Deposit ৳{u.dep}, Winning ৳{u.win}, Locked ৳{u.locked}</div>
+          <div className="mut">Matches {u.joined || 0}, kills {u.kills || 0}, wins {u.wins || 0}</div>
+          <div className="mut">Joined {at(u.createdAt)}</div>
+          <div className="mut">Last active {at(u.lastActive)}</div>
+          {u.status === 'banned' && <div className="err">Ban reason: {u.banReason}</div>}
           <div className="row" style={{ justifyContent: 'flex-start', margin: '6px 0' }}>
             {CT.map(([k, f]) => u.contacts?.[k] && <a key={k} className="chip" href={f(u.contacts[k])} target="_blank" rel="noreferrer"><Ic b n={k} /> {u.contacts[k]}</a>)}
           </div>
           <div className="row">
             {me.role === 'admin' && (
-              <select value={u.role} onChange={e => attempt(() => act(u, { role: e.target.value }, 'role'), 'Role updated')}>
+              <select value={u.role} onChange={e => attempt(() => role(u, e.target.value), 'Role updated')}>
                 {['user', 'finance', 'matchadmin', 'admin'].map(r => <option key={r}>{r}</option>)}
               </select>
             )}
-            {u.status === 'active'
-              ? <button className="btn" onClick={() => ban(u)}><Ic n="ban" /> Ban</button>
-              : <AB className="btn" ok="User unbanned" onClick={() => act(u, { status: 'active', banReason: '' }, 'unban')}><Ic n="rotate-left" /> Unban</AB>}
+            <select value={u.status || 'active'} onChange={e => status(u, e.target.value)}>
+              {['active', 'inactive', 'banned'].map(r => <option key={r}>{r}</option>)}
+            </select>
           </div>
-        </div>
+        </Toggle>
       ))}
       {ask && <Ask {...ask} onClose={() => setAsk(null)} />}
     </>
@@ -90,6 +96,7 @@ function Settings({ me, cfg }) {
   const save = async () => {
     const b = writeBatch(db)
     b.set(doc(db, 'config', 'app'), v, { merge: true })
+    b.set(doc(db, 'config', 'public'), Object.fromEntries(['playStore', 'apk', 'howToUse', 'howToDownload', 'whatsapp'].map(k => [k, v[k] || ''])))
     audit(b, me, 'settings', 'config', null, 'updated')
     await b.commit()
   }

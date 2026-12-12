@@ -105,13 +105,16 @@ function Join({ m, me, onClose }) {
 
 function Details({ m, joined, onJoin, onClose }) {
   const { t } = useT()
-  const rows = [['gamepad', m.game], ['calendar', new Date(m.time).toLocaleString()], ['map', m.map], ['code-branch', m.version], ['users', m.type || 'solo'],
+  const rows = [['gamepad', m.game], ['calendar', new Date(m.time).toLocaleString()], ['map', m.map], ['users', m.type || 'solo'],
     ['ticket', `৳${m.fee}`], ['trophy', `৳${pool(m)}`], ['user-group', `${m.joined}/${m.max}`]]
   return (
     <Modal title={m.title} onClose={onClose}>
       {m.status === 'cancelled' && <div className="note"><Ic n="ban" /> {t('cancelMsg')}</div>}
       {rows.filter(r => r[1]).map(([i, v]) => <div className="line" key={i}><Ic n={i} /><span>{v}</span></div>)}
-      {joined && m.released && <Room id={m.id} />}
+      <div className="line"><Ic n="hashtag" /><Copy text={m.mid || m.id} label={`${t('mid')}: ${m.mid || m.id}`} /></div>
+      {m.autoCancel && m.status === 'upcoming' && <div className="line"><Ic n="circle-info" /><span>{t('minNote').replace('{n}', m.min)}</span></div>}
+      {m.live && m.status !== 'cancelled' && /^https?:\/\//i.test(m.live) && <a className="btn pri" style={{ margin: '8px 0' }} href={m.live} target="_blank" rel="noreferrer"><Ic n="tower-broadcast" /> {t('watch')}</a>}
+      {joined && m.released && ['upcoming', 'live'].includes(m.status) && <Room id={m.id} />}
       {m.status === 'completed' && <Toggle title={t('results')} open><Result id={m.id} /></Toggle>}
       {['upcoming', 'live'].includes(m.status) && <Toggle title={`${t('players')} (${m.joined})`}><Names id={m.id} /></Toggle>}
       {m.rules && <Toggle title={t('rules')}><p className="pre">{m.rules}</p></Toggle>}
@@ -142,7 +145,7 @@ export default function Matches({ me }) {
       {!list ? [1, 2, 3].map(i => <div key={i} className="card sk" />) : shown.length ? shown.map(m => (
         <div className="card tap" key={m.id} onClick={() => setOpen(m.id)}>
           <div className="row"><b><Ic n="gamepad" /> {m.title}</b><span className="badge">{[m.game, m.type || 'solo'].filter(Boolean).join(' - ')}</span></div>
-          <div className="mut"><Ic n="calendar" /> {new Date(m.time).toLocaleString()}</div>
+          <div className="row mut"><span><Ic n="calendar" /> {new Date(m.time).toLocaleString()}</span><span>#{m.mid || m.id.slice(0, 6)}</span></div>
           <div className="row"><span><Ic n="ticket" /> ৳{m.fee}</span><b className="gold"><Ic n="trophy" /> ৳{pool(m)}</b></div>
           {m.status === 'cancelled' && <div className="note"><Ic n="ban" /> {t('cancelMsg')}</div>}
           {m.status === 'upcoming' && <div className="bar"><span style={{ width: `${Math.min(100, (m.joined / m.max) * 100)}%` }} /></div>}

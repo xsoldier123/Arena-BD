@@ -1,15 +1,15 @@
 import { useEffect, useState } from 'react'
-import { addDoc, collection, deleteDoc, doc, getDocs, increment, onSnapshot, serverTimestamp, writeBatch } from 'firebase/firestore'
+import { addDoc, collection, deleteDoc, doc, getDoc, getDocs, increment, onSnapshot, serverTimestamp, writeBatch } from 'firebase/firestore'
 import { db } from './firebase'
-import { Ic, Modal, Ask, Field, Toggle, Submit, AB, Loader } from './ui'
-import { list, audit, entry, pool, n, useBusy, toast, removeMatch, exportMatches } from './lib'
+import { Ic, Modal, Ask, Field, Toggle, Submit, AB, Loader, Copy } from './ui'
+import { list, audit, entry, pool, n, useBusy, toast, removeMatch, exportMatches, newMid, setStatus, cancelMatch } from './lib'
 
 const SIZE = { solo: 1, duo: 2, squad: 4 }
-const blank = { title: '', game: '', time: '', type: 'solo', fee: '', prizeMode: 'fixed', prizeValue: '', max: 50, map: '', version: '', rules: '' }
-const NUM = ['fee', 'prizeValue', 'max']
+const blank = { title: '', game: '', time: '', type: 'solo', fee: '', prizeMode: 'fixed', prizeValue: '', max: 50, map: '', min: 2, autoCancel: false, rules: '' }
+const NUM = ['fee', 'prizeValue', 'max', 'min']
 const FORM = [['title', 'Title'], ['game', 'Game'], ['time', 'Start time', 'datetime-local'], ['type', 'Match type', ['solo', 'duo', 'squad']],
   ['fee', 'Entry fee per player (৳)', 'number'], ['prizeMode', 'Prize mode', ['fixed', 'percent']], ['prizeValue', 'Prize (৳ or %)', 'number'],
-  ['max', 'Max players', 'number'], ['map', 'Map'], ['version', 'Version'], ['rules', 'Rules', 'area']]
+  ['max', 'Max players', 'number'], ['min', 'Minimum players', 'number'], ['autoCancel', 'Auto-cancel and refund if the minimum is not met', 'check'], ['map', 'Map'], ['rules', 'Rules', 'area']]
 
 function GamePick({ value, onChange, setAsk }) {
   const [games, setGames] = useState([])
@@ -49,12 +49,69 @@ function GamePick({ value, onChange, setAsk }) {
   )
 }
 
-function Teams({ id }) {
-  const [t, setT] = useState(null)
-  useEffect(() => { getDocs(collection(db, 'matches', id, 'players')).then(s => setT(list(s))) }, [id])
-  if (!t) return <Loader />
-  if (!t.length) return <p className="mut">No players yet.</p>
-  return t.map(p => (p.ids || []).map((x, i) => <div className="pl" key={p.id + i}><Ic n="user" /> {(p.names || [])[i] || p.name} <span className="mut">{x}</span></div>))
+function PRow({ nm, gid, u, me, setAsk }) {
+  const ban = () => setAsk({ title: `Ban ${u.name || 'user'}?`, fields: [['reason', 'Reason (the user will see it)']], ok: 'Ban', done: 'User banned', onSubmit: v => setStatus(me, u, 'banned', v.reason) })
+  return (
+    <div className="pl">
+      <div className="row">
+        <span><Ic n="user" /> {nm} <span className="mut">{gid}</span></span>
+        {u.status === 'banned' ? <span className="badge bad">banned</span> : <button className="ico" onClick={ban} aria-label="Ban user"><Ic n="ban" /></button>}
+      </div>
+      {u.email && <Copy text={u.email} />}
+    </div>
+  )
+}
+
+function Teams({ id, me, setAsk }) {
+  const [rows, setRows] = useState(null)
+  useEffect(() => {
+    (async () => {
+      const ps = list(await getDocs(collection(db, 'matches', id, 'players')))
+      const us = await Promise.all(ps.map(p => getDoc(doc(db, 'users', p.id))))
+      setRows(ps.map((p, i) => ({ p, u: { id: p.id, ...us[i].data() } })))
+    })()
+  }, [id])
+  if (!rows) return <Loader />
+  if (!rows.length) return <p className="mut">No players yet.</p>
+  return rows.map(({ p, u }) => (p.ids || []).map((gid, i) => <PRow key={p.id + i} nm={(p.names || [])[i] || p.name} gid={gid} u={u} me={me} setAsk={setAsk} />))
+}
+
+function Find({ q, setQ, ms, me, setAsk }) {
+  const [hits, setHits] = useState(null)
+  const [busy, wrap] = useBusy()
+  const go = wrap(async e => {
+    e.preventDefault()
+    const k = q.trim().toLowerCase()
+    if (k.length < 3) throw new Error('Type at least 3 characters.')
+    const out = []
+    await Promise.all([...(ms || [])].sort((a, b) => b.time - a.time).slice(0, 80).map(async x => {
+      const s = await getDocs(collection(db, 'matches', x.id, 'players'))
+      s.forEach(p => {
+        const d = p.data(), ids = d.ids || []
+        ids.forEach((gid, i) => {
+          const nm = (d.names || [])[i] || d.name
+          if (`${nm} ${gid} ${d.name}`.toLowerCase().includes(k)) out.push({ x, uid: p.id, nm, gid })
+        })
+      })
+    }))
+    const us = {}
+    await Promise.all([...new Set(out.map(o => o.uid))].map(async id => { us[id] = { id, ...(await getDoc(doc(db, 'users', id))).data() } }))
+    setHits(out.map(o => ({ ...o, u: us[o.uid] })))
+  })
+  return (
+    <>
+      <form onSubmit={go} className="row" style={{ marginBottom: 12 }}>
+        <input value={q} onChange={e => { setQ(e.target.value); setHits(null) }} placeholder="Match ID, title, player name or ID" />
+        <Submit busy={busy} className="btn"><Ic n="magnifying-glass" /> Find</Submit>
+      </form>
+      {hits && (hits.length ? hits.map((o, i) => (
+        <div className="card" key={i}>
+          <div className="row"><b>{o.x.mid || o.x.id}</b><span className="mut">{o.x.title}</span></div>
+          <PRow nm={o.nm} gid={o.gid} u={o.u} me={me} setAsk={setAsk} />
+        </div>
+      )) : <p className="mut">No player found.</p>)}
+    </>
+  )
 }
 
 function ResultSheet({ x, me, onClose }) {
@@ -83,6 +140,7 @@ function ResultSheet({ x, me, onClose }) {
     })
     if (publish) {
       b.update(doc(db, 'matches', x.id), { status: 'completed', revenue: x.joined * x.fee - total })
+      b.delete(doc(db, 'matches', x.id, 'room', 'info'))
       audit(b, me, 'complete_match', x.id, x.status, 'completed')
     }
     await b.commit()
@@ -143,6 +201,7 @@ export default function MatchAdmin({ me }) {
   const [ms, setMs] = useState(null)
   const [m, setM] = useState(blank)
   const [tab, setTab] = useState('active')
+  const [q, setQ] = useState('')
   const [show, setShow] = useState(false)
   const [exp, setExp] = useState(false)
   const [ask, setAsk] = useState(null)
@@ -150,45 +209,51 @@ export default function MatchAdmin({ me }) {
   const [busy, wrap] = useBusy()
   useEffect(() => onSnapshot(collection(db, 'matches'), s => setMs(list(s))), [])
   const upd = k => e => setM({ ...m, [k]: e.target.value })
+  const url = v => {
+    const s = (v || '').trim()
+    if (s && !/^https?:\/\//i.test(s)) throw new Error('The live link must start with https://')
+    return s
+  }
 
   const add = wrap(async e => {
     e.preventDefault()
     const d = { ...m, time: new Date(m.time).getTime(), size: SIZE[m.type], status: 'upcoming', joined: 0, released: false, createdBy: me.id, createdAt: serverTimestamp() }
     NUM.forEach(k => (d[k] = Number(m[k])))
-    const b = writeBatch(db), r = doc(collection(db, 'matches'))
-    b.set(r, d); audit(b, me, 'add_match', r.id, null, m.title)
+    if (d.min > d.max) throw new Error('Minimum players cannot be more than max players.')
+    let id
+    do { id = newMid() } while ((await getDoc(doc(db, 'matches', id))).exists())
+    d.mid = id
+    const b = writeBatch(db)
+    b.set(doc(db, 'matches', id), d); audit(b, me, 'add_match', id, null, m.title)
     await b.commit(); setM(blank); setShow(false)
   }, 'Match published')
   const release = x => setAsk({
-    title: 'Release room', fields: [['id', 'Room ID'], ['pass', 'Room password']], ok: 'Release', done: 'Room released',
+    title: 'Release room', fields: [['id', 'Room ID'], ['pass', 'Room password'], ['live', 'Live link (YouTube or Facebook, optional)', true]], ok: 'Release', done: 'Room released',
     onSubmit: async v => {
-      const b = writeBatch(db)
+      const live = url(v.live), b = writeBatch(db)
       b.set(doc(db, 'matches', x.id, 'room', 'info'), { id: v.id.trim(), pass: v.pass.trim() })
-      b.update(doc(db, 'matches', x.id), { released: true, status: 'live' })
+      b.update(doc(db, 'matches', x.id), { released: true, status: 'live', live })
       audit(b, me, 'release_room', x.id, x.status, 'live')
       await b.commit()
     },
   })
+  const liveLink = x => setAsk({
+    title: 'Live stream link', fields: [['live', 'YouTube or Facebook live link (empty removes it)', true]], ok: 'Save', done: 'Live link saved',
+    onSubmit: v => writeBatch(db).update(doc(db, 'matches', x.id), { live: url(v.live) }).commit(),
+  })
   const cancel = x => setAsk({
     title: 'Cancel this match?', text: 'Every joined player is refunded to their deposit balance.', ok: 'Cancel and refund', done: 'Match cancelled, players refunded',
-    onSubmit: async () => {
-      const b = writeBatch(db), ts = await getDocs(collection(db, 'matches', x.id, 'players')).then(list)
-      ts.forEach(p => {
-        const c = x.fee * n(p)
-        b.update(doc(db, 'users', p.id), { dep: increment(c), locked: increment(-c) })
-        entry(b, p.id, 'refund', c, x.id)
-      })
-      b.update(doc(db, 'matches', x.id), { status: 'cancelled' })
-      audit(b, me, 'cancel_match', x.id, x.status, 'cancelled')
-      await b.commit()
-    },
+    onSubmit: () => cancelMatch(x, me),
   })
   const del = x => setAsk({ title: 'Delete this match?', text: 'The match, its players and results are removed permanently.', ok: 'Delete', done: 'Match deleted', onSubmit: () => removeMatch(x.id, me) })
 
-  const live = ['upcoming', 'live']
-  const rows = (ms || []).filter(x => (tab === 'active') === live.includes(x.status)).sort((a, b) => (tab === 'active' ? a.time - b.time : b.time - a.time))
+  const act = ['upcoming', 'live'], k = q.trim().toLowerCase()
+  const rows = (ms || [])
+    .filter(x => (k ? `${x.mid || ''} ${x.id} ${x.title} ${x.game}`.toLowerCase().includes(k) : (tab === 'active') === act.includes(x.status)))
+    .sort((a, b) => (tab === 'active' && !k ? a.time - b.time : b.time - a.time))
   return (
     <>
+      <Find q={q} setQ={setQ} ms={ms} me={me} setAsk={setAsk} />
       <div className="row" style={{ marginBottom: 12 }}>
         <button className="btn pri" onClick={() => setShow(true)}><Ic n="plus" /> New match</button>
         <button className="btn" onClick={() => setExp(true)}><Ic n="file-export" /> Export</button>
@@ -200,33 +265,38 @@ export default function MatchAdmin({ me }) {
       {!ms ? <Loader /> : rows.length ? rows.map(x => (
         <div className="card" key={x.id}>
           <div className="row"><b>{x.title}</b><span className={`badge ${x.status === 'cancelled' ? 'bad' : x.status === 'upcoming' ? '' : 'ok'}`}>{x.status}</span></div>
+          <div className="row" style={{ justifyContent: 'flex-start', margin: '6px 0' }}><Copy text={x.mid || x.id} label={`ID: ${x.mid || x.id}`} /></div>
           <div className="mut"><Ic n="calendar" /> {new Date(x.time).toLocaleString()}</div>
           <div className="mut"><Ic n="gamepad" /> {x.game} ({x.type}), ৳{x.fee} per player</div>
-          <Toggle title={`Players joined (${x.joined})`}><Teams id={x.id} /></Toggle>
+          <div className="mut"><Ic n="users" /> Min {x.min || 0}, max {x.max}{x.autoCancel ? ', auto-cancel on' : ''}</div>
+          <Toggle title={`Players joined (${x.joined})`}><Teams id={x.id} me={me} setAsk={setAsk} /></Toggle>
           <div className="row">
-            {tab === 'active' ? (
+            {act.includes(x.status) ? (
               <>
                 {x.status === 'upcoming' && <button className="btn" onClick={() => release(x)}><Ic n="key" /> Room</button>}
+                <button className="btn" onClick={() => liveLink(x)}><Ic n="tower-broadcast" /> Live link</button>
                 <button className="btn" onClick={() => setRes(x)}><Ic n="flag-checkered" /> Result</button>
                 <button className="btn" onClick={() => cancel(x)}><Ic n="rotate-left" /> Cancel</button>
               </>
             ) : <button className="btn" onClick={() => del(x)}><Ic n="trash" /> Delete</button>}
           </div>
         </div>
-      )) : <p className="mut">{tab === 'active' ? 'No active matches.' : 'No finished matches.'}</p>}
+      )) : <p className="mut">{k ? 'No match found.' : tab === 'active' ? 'No active matches.' : 'No finished matches.'}</p>}
       {show && (
         <Modal title="New match" onClose={() => setShow(false)} sticky>
           <form onSubmit={add}>
-            {FORM.map(([k, l, o]) => k === 'game'
-              ? <GamePick key={k} value={m.game} onChange={v => setM(p => ({ ...p, game: v }))} setAsk={setAsk} />
-              : (
-                <label key={k}>{l}
-                  {Array.isArray(o)
-                    ? <select value={m[k]} onChange={upd(k)}>{o.map(x => <option key={x}>{x}</option>)}</select>
-                    : o === 'area' ? <textarea value={m[k]} onChange={upd(k)} />
-                    : <input type={o || 'text'} value={m[k]} onChange={upd(k)} required={k !== 'version'} />}
-                </label>
-              ))}
+            {FORM.map(([key, l, o]) => key === 'game'
+              ? <GamePick key={key} value={m.game} onChange={v => setM(p => ({ ...p, game: v }))} setAsk={setAsk} />
+              : o === 'check'
+                ? <label key={key} className="chk"><input type="checkbox" checked={!!m[key]} onChange={e => setM({ ...m, [key]: e.target.checked })} />{l}</label>
+                : (
+                  <label key={key}>{l}
+                    {Array.isArray(o)
+                      ? <select value={m[key]} onChange={upd(key)}>{o.map(x => <option key={x}>{x}</option>)}</select>
+                      : o === 'area' ? <textarea value={m[key]} onChange={upd(key)} />
+                      : <input type={o || 'text'} value={m[key]} onChange={upd(key)} required />}
+                  </label>
+                ))}
             <Submit busy={busy}><Ic n="floppy-disk" /> Publish match</Submit>
           </form>
         </Modal>

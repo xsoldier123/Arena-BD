@@ -42,7 +42,6 @@ export default function Profile({ me, cfg }) {
         {CT.map(([k, ph]) => <Field key={k} b i={k} placeholder={ph} value={c[k] || ''} onChange={e => setC({ ...c, [k]: e.target.value })} />)}
         <AB className="btn pri" ok={t('saved')} onClick={saveC}><Ic n="floppy-disk" /> {t('save')}</AB>
       </div>
-      {cfg.ticketMsg && <div className="card mut"><Ic n="circle-info" /> {cfg.ticketMsg}</div>}
       {links.map(([k, i, href]) => href && <a key={k} className="btn menu" href={href} target="_blank" rel="noreferrer"><Ic n={i} /> {t(k)}</a>)}
       {['about', 'terms', 'privacy'].map((k, j) => <button key={k} className="btn menu" onClick={() => setPage(k)}><Ic n={['circle-info', 'file-contract', 'shield-halved'][j]} /> {t(k)}</button>)}
       <button className="btn menu bad" onClick={() => signOut(auth)}><Ic n="right-from-bracket" /> {t('logout')}</button>

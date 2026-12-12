@@ -9,12 +9,12 @@ import { useBusy } from './lib'
 const profile = (u, name) => setDoc(doc(db, 'users', u.uid), {
   name: name || u.displayName || '', email: u.email, role: 'user', status: 'active',
   dep: 0, win: 0, bonus: 0, locked: 0, completed: 0, wCount: 0, joined: 0, kills: 0, wins: 0, age18: true,
-  referCode: u.uid.slice(0, 6).toUpperCase(), createdAt: serverTimestamp(),
+  referCode: u.uid.slice(0, 6).toUpperCase(), createdAt: serverTimestamp(), lastActive: serverTimestamp(),
 })
 
-export default function Auth() {
+export default function Auth({ start = 'login', onBack }) {
   const { t, lang, toggle } = useT()
-  const [mode, setMode] = useState('login')
+  const [mode, setMode] = useState(start)
   const [f, setF] = useState({ name: '', email: '', password: '' })
   const [age, setAge] = useState(false)
   const [busy, wrap] = useBusy()
@@ -42,6 +42,7 @@ export default function Auth() {
       <button type="button" className={`btn ${busy ? 'busy' : ''}`} onClick={g}><Ic n="g" /> {t('google')}</button>
       <button type="button" className="btn link" onClick={() => setMode(mode === 'login' ? 'signup' : 'login')}>{t(mode === 'login' ? 'signup' : 'login')}</button>
       <button type="button" className="btn link" onClick={toggle}><Ic n="language" /> {lang === 'bn' ? 'English' : 'বাংলা'}</button>
+      {onBack && <button type="button" className="btn link" onClick={onBack}><Ic n="arrow-left" /> {t('back')}</button>}
     </form>
   )
 }

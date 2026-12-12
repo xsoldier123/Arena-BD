@@ -96,3 +96,26 @@ main{animation:fade .25s}
 .p3{color:#d58a4b}
 .pl{padding:7px 0;border-bottom:1px solid #ffffff12}
 @media (prefers-reduced-motion:reduce){*{animation:none!important}}
+a.btn{text-decoration:none;color:inherit}
+.tgh{text-align:left}
+.lp{max-width:920px;margin:auto;padding:0 16px 40px}
+.lh{display:flex;justify-content:space-between;align-items:center;padding:12px 0}
+.lh span{display:flex;gap:6px;align-items:center}
+.lh .btn{width:auto;min-height:38px}
+.hero{text-align:center;padding:40px 12px 30px;border-radius:24px;background:radial-gradient(520px 260px at 50% -40px,#f42a4144,transparent),radial-gradient(420px 240px at 100% 30%,#f6c94524,transparent)}
+.hero h1{font:700 clamp(40px,11vw,68px)/1.05 Rajdhani,'Hind Siliguri',sans-serif;margin:14px 0}
+.hero h1 em{font-style:normal;background:linear-gradient(90deg,var(--gold),var(--red));-webkit-background-clip:text;background-clip:text;color:transparent}
+.hero p{max-width:560px;margin:0 auto 20px}
+.cta{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin:12px 0}
+.cta .btn{width:auto}
+.lp h2{font:700 26px Rajdhani,'Hind Siliguri',sans-serif;margin:36px 0 14px;text-align:center}
+.feat{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+.feat .card{margin:0}
+.feat p{margin:4px 0 0}
+.fi{display:grid;place-items:center;width:42px;height:42px;border-radius:12px;background:#f42a4122;color:var(--gold);margin-bottom:8px}
+.step{display:flex;gap:14px;padding:12px 0}
+.step p{margin:2px 0 0}
+.num{flex:none;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font-weight:700;background:var(--red)}
+.dl{text-align:center;margin-top:36px}
+.dl h2{margin-top:0}
+.lp footer{text-align:center;margin-top:28px;font-size:13px}

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { collection, doc, getDocs, limit, query, serverTimestamp, where, writeBatch } from 'firebase/firestore'
+import { collection, doc, getDocs, increment, limit, onSnapshot, query, runTransaction, serverTimestamp, where, writeBatch } from 'firebase/firestore'
 import { db } from './firebase'
 
 const E = {
@@ -73,6 +73,53 @@ export async function cleanup(me) {
     if (['admin', 'matchadmin'].includes(me.role)) {
       const s = await getDocs(query(collection(db, 'matches'), where('time', '<', ago(90)), limit(10)))
       for (const d of s.docs) if (['completed', 'cancelled'].includes(d.data().status)) await removeMatch(d.id)
+      const us = await getDocs(query(collection(db, 'users'), where('lastActive', '<', new Date(ago(30))), limit(100)))
+      const stale = us.docs.filter(d => d.data().status === 'active')
+      for (let i = 0; i < stale.length; i += 20) {
+        const b = writeBatch(db)
+        stale.slice(i, i + 20).forEach(d => b.update(d.ref, { status: 'inactive' }))
+        await b.commit()
+      }
     }
   } catch (e) { console.warn('cleanup', e) }
+}
+
+const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
+export const newMid = () => 'M' + Array.from(crypto.getRandomValues(new Uint8Array(6)), x => A[x % 32]).join('')
+
+export async function setStatus(me, u, status, reason = '') {
+  const b = writeBatch(db)
+  b.update(doc(db, 'users', u.id), { status, banReason: status === 'banned' ? reason : '' })
+  audit(b, me, status === 'banned' ? 'ban' : `set_${status}`, u.id, u.status || 'active', status)
+  await b.commit()
+}
+
+export async function cancelMatch(x, me, auto = false) {
+  const ps = (await getDocs(collection(db, 'matches', x.id, 'players'))).docs
+  const cnt = ps.reduce((s, p) => s + n(p.data()), 0)
+  await runTransaction(db, async tx => {
+    const mRef = doc(db, 'matches', x.id), cur = await tx.get(mRef)
+    if (!cur.exists() || !['upcoming', 'live'].includes(cur.data().status)) throw new Error('This match is already finished.')
+    if ((cur.data().joined || 0) > cnt) throw new Error('Players changed just now. Please try again.')
+    ps.forEach(p => {
+      const c = x.fee * n(p.data())
+      tx.update(doc(db, 'users', p.id), { dep: increment(c), locked: increment(-c) })
+      tx.set(doc(collection(db, 'tx')), { uid: p.id, type: 'refund', amount: c, ref: x.id, createdAt: serverTimestamp() })
+    })
+    tx.update(mRef, { status: 'cancelled' })
+    tx.delete(doc(db, 'matches', x.id, 'room', 'info'))
+    tx.set(doc(collection(db, 'audit')), { actor: me.id, role: me.role, action: auto ? 'auto_cancel' : 'cancel_match', target: x.id, before: x.status, after: 'cancelled', createdAt: serverTimestamp() })
+  })
+}
+
+export function watchAutoCancel(me) {
+  let rows = []
+  const busy = new Set()
+  const off = onSnapshot(query(collection(db, 'matches'), where('status', '==', 'upcoming')), s => { rows = list(s) })
+  const tick = () => rows.filter(x => x.autoCancel && x.time <= Date.now() && x.joined < (x.min || 0) && !busy.has(x.id)).forEach(x => {
+    busy.add(x.id)
+    cancelMatch(x, me, true).then(() => toast(`Match ${x.mid || x.id} was auto-cancelled and refunded`)).catch(() => {}).finally(() => busy.delete(x.id))
+  })
+  const t = setInterval(tick, 30000)
+  return () => { off(); clearInterval(t) }
 }
