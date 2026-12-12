@@ -106,12 +106,12 @@ function Join({ m, me, onClose }) {
 function Details({ m, joined, onJoin, onClose }) {
   const { t } = useT()
   const rows = [['gamepad', m.game], ['calendar', new Date(m.time).toLocaleString()], ['map', m.map], ['users', m.type || 'solo'],
-    ['ticket', `৳${m.fee}`], ['trophy', `৳${pool(m)}`], ['user-group', `${m.joined}/${m.max}`]]
+    ['ticket', `৳${m.fee}`], ['trophy', `৳${pool(m)}`], ['user-group', `${m.joined}/${m.max}`], ['crosshairs', m.perKill > 0 ? `৳${m.perKill} ${t('perKill')}` : '']]
   return (
     <Modal title={m.title} onClose={onClose}>
       {m.status === 'cancelled' && <div className="note"><Ic n="ban" /> {t('cancelMsg')}</div>}
       {rows.filter(r => r[1]).map(([i, v]) => <div className="line" key={i}><Ic n={i} /><span>{v}</span></div>)}
-      <div className="line"><Ic n="hashtag" /><Copy text={m.mid || m.id} label={`${t('mid')}: ${m.mid || m.id}`} /></div>
+      <div className="line"><Ic n="hashtag" /><span>{t('mid')}: <span className="sel">{m.mid || m.id}</span></span></div>
       {m.autoCancel && m.status === 'upcoming' && <div className="line"><Ic n="circle-info" /><span>{t('minNote').replace('{n}', m.min)}</span></div>}
       {m.live && m.status !== 'cancelled' && /^https?:\/\//i.test(m.live) && <a className="btn pri" style={{ margin: '8px 0' }} href={m.live} target="_blank" rel="noreferrer"><Ic n="tower-broadcast" /> {t('watch')}</a>}
       {joined && m.released && ['upcoming', 'live'].includes(m.status) && <Room id={m.id} />}
@@ -128,6 +128,8 @@ export default function Matches({ me }) {
   const [list, setList] = useState(null)
   const [mine, setMine] = useState(new Set())
   const [tab, setTab] = useState('upcoming')
+  const [game, setGame] = useState('')
+  const [type, setType] = useState('')
   const [open, setOpen] = useState(null)
   const [joining, setJoining] = useState(null)
   useEffect(() => {
@@ -135,18 +137,30 @@ export default function Matches({ me }) {
     const b = onSnapshot(collection(db, 'users', me.id, 'joins'), s => setMine(new Set(s.docs.map(d => d.id))))
     return () => { a(); b() }
   }, [me.id])
-  const shown = (list || []).filter(m => (tab === 'mine' ? mine.has(m.id) : GROUP[tab].includes(m.status)))
+  const pass = m => (!game || m.game === game) && (!type || (m.type || 'solo') === type)
+  const inTab = (m, k) => (k === 'mine' ? mine.has(m.id) : GROUP[k].includes(m.status))
+  const count = k => (list || []).filter(m => pass(m) && inTab(m, k)).length
+  const shown = (list || []).filter(m => pass(m) && inTab(m, tab))
+  const games = [...new Set((list || []).map(m => m.game).filter(Boolean))]
   const cur = (list || []).find(m => m.id === open)
   return (
     <>
       <div className="tabs">
-        {Object.keys(GROUP).map(k => <button key={k} className={`btn ${tab === k ? 'on' : ''}`} onClick={() => setTab(k)}><Ic n={ICON[k]} /> {t(k)}</button>)}
+        {Object.keys(GROUP).map(k => <button key={k} className={`btn ${tab === k ? 'on' : ''}`} onClick={() => setTab(k)}><Ic n={ICON[k]} /> {t(k)} <span className="cnt">{count(k)}</span></button>)}
+      </div>
+      <div className="fl">
+        <select value={game} onChange={e => setGame(e.target.value)}><option value="">{t('allGames')}</option>{games.map(g => <option key={g}>{g}</option>)}</select>
+        <select value={type} onChange={e => setType(e.target.value)}><option value="">{t('allTypes')}</option>{['solo', 'duo', 'squad'].map(x => <option key={x}>{x}</option>)}</select>
       </div>
       {!list ? [1, 2, 3].map(i => <div key={i} className="card sk" />) : shown.length ? shown.map(m => (
-        <div className="card tap" key={m.id} onClick={() => setOpen(m.id)}>
+        <div className="card tap mc" key={m.id} onClick={() => setOpen(m.id)}>
           <div className="row"><b><Ic n="gamepad" /> {m.title}</b><span className="badge">{[m.game, m.type || 'solo'].filter(Boolean).join(' - ')}</span></div>
           <div className="row mut"><span><Ic n="calendar" /> {new Date(m.time).toLocaleString()}</span><span>#{m.mid || m.id.slice(0, 6)}</span></div>
-          <div className="row"><span><Ic n="ticket" /> ৳{m.fee}</span><b className="gold"><Ic n="trophy" /> ৳{pool(m)}</b></div>
+          <div className="row">
+            <span><Ic n="ticket" /> ৳{m.fee}</span>
+            {m.perKill > 0 && <span><Ic n="crosshairs" /> ৳{m.perKill} {t('perKill')}</span>}
+            <b className="gold"><Ic n="trophy" /> ৳{pool(m)}</b>
+          </div>
           {m.status === 'cancelled' && <div className="note"><Ic n="ban" /> {t('cancelMsg')}</div>}
           {m.status === 'upcoming' && <div className="bar"><span style={{ width: `${Math.min(100, (m.joined / m.max) * 100)}%` }} /></div>}
           <div className="row">

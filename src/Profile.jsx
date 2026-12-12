@@ -3,7 +3,8 @@ import { signOut } from 'firebase/auth'
 import { doc, updateDoc } from 'firebase/firestore'
 import { auth, db } from './firebase'
 import { useT } from './i18n'
-import { Ic, Modal, Field, AB } from './ui'
+import { Ic, Field, AB, Copy } from './ui'
+import { applyRef, share, shareText } from './lib'
 
 const CT = [['facebook', 'Facebook link or username'], ['instagram', 'Instagram username'], ['whatsapp', 'WhatsApp number'], ['telegram', 'Telegram username']]
 
@@ -11,19 +12,16 @@ export default function Profile({ me, cfg }) {
   const { t } = useT()
   const [edit, setEdit] = useState(false)
   const [name, setName] = useState(me.name)
-  const [page, setPage] = useState(null)
   const [c, setC] = useState(me.contacts || {})
+  const [code, setCode] = useState('')
   const save = async () => {
     const n = name.trim().slice(0, 30)
     if (n) await updateDoc(doc(db, 'users', me.id), { name: n })
     setEdit(false)
   }
-  const saveC = async () => {
-    await updateDoc(doc(db, 'users', me.id), { contacts: Object.fromEntries(Object.entries(c).map(([k, v]) => [k, v.trim()])) })
-  }
-  const stats = [['gamepad', 'joinedM', me.joined], ['crosshairs', 'kills', me.kills], ['trophy', 'wins', me.wins]]
-  const links = [['howToUse', 'circle-play', cfg.howToUse], ['howToDownload', 'download', cfg.howToDownload],
-    ['whatsapp', 'headset', cfg.whatsapp && `https://wa.me/${cfg.whatsapp.replace(/\D/g, '')}`]]
+  const saveC = () => updateDoc(doc(db, 'users', me.id), { contacts: Object.fromEntries(Object.entries(c).map(([k, v]) => [k, v.trim()])) })
+  const stats = [['gamepad', 'joinedM', me.joined], ['crosshairs', 'kills', me.kills], ['trophy', 'wins', me.wins], ['user-group', 'referred', me.refCount]]
+  const offer = cfg.offerOn && cfg.offerTarget > 0
   return (
     <>
       <div className="card center">
@@ -33,8 +31,18 @@ export default function Profile({ me, cfg }) {
           : <h3>{me.name} <button className="ico" onClick={() => setEdit(true)} aria-label={t('edit')}><Ic n="pen" /></button></h3>}
         <div className="mut"><Ic n="envelope" /> {me.email}</div>
       </div>
-      <div className="grid3">
+      <div className="grid" style={{ marginBottom: 12 }}>
         {stats.map(([i, l, v]) => <div className="card center" key={l}><Ic n={i} /><div className="amt">{v || 0}</div><small className="mut">{t(l)}</small></div>)}
+      </div>
+      <div className="card">
+        <h3><Ic n="gift" /> {t('refer')}</h3>
+        <div className="row"><span className="mut">{t('myCode')}</span><Copy text={me.referCode} /></div>
+        {cfg.refBonus > 0 && <p className="mut">{t('referInfo').replace('{n}', cfg.refBonus)}</p>}
+        {offer && <div className="tip"><Ic n="bolt" /> {t('offerInfo').replaceAll('{t}', cfg.offerTarget).replace('{e}', cfg.offerExtra || 0).replace('{c}', me.refCount || 0)}</div>}
+        {me.refBy
+          ? <p className="mut">{t('refUsed')}: <b>{me.refBy}</b></p>
+          : <div className="row" style={{ margin: '10px 0' }}><input placeholder={t('enterCode')} value={code} onChange={e => setCode(e.target.value)} /><AB className="btn pri" ok={t('refOk')} onClick={() => applyRef(me.id, code)}>{t('apply')}</AB></div>}
+        <AB className="btn" onClick={() => share(shareText(me, cfg, t))}><Ic n="share-nodes" /> {t('shareApp')}</AB>
       </div>
       <div className="card">
         <h3><Ic n="address-book" /> {t('contact')}</h3>
@@ -42,10 +50,7 @@ export default function Profile({ me, cfg }) {
         {CT.map(([k, ph]) => <Field key={k} b i={k} placeholder={ph} value={c[k] || ''} onChange={e => setC({ ...c, [k]: e.target.value })} />)}
         <AB className="btn pri" ok={t('saved')} onClick={saveC}><Ic n="floppy-disk" /> {t('save')}</AB>
       </div>
-      {links.map(([k, i, href]) => href && <a key={k} className="btn menu" href={href} target="_blank" rel="noreferrer"><Ic n={i} /> {t(k)}</a>)}
-      {['about', 'terms', 'privacy'].map((k, j) => <button key={k} className="btn menu" onClick={() => setPage(k)}><Ic n={['circle-info', 'file-contract', 'shield-halved'][j]} /> {t(k)}</button>)}
       <button className="btn menu bad" onClick={() => signOut(auth)}><Ic n="right-from-bracket" /> {t('logout')}</button>
-      {page && <Modal title={t(page)} onClose={() => setPage(null)}><p className="pre">{cfg[page] || '-'}</p></Modal>}
     </>
   )
 }

@@ -22,6 +22,11 @@ Players pay an entry fee from their deposit balance to join esports matches and 
 - Release room can include a YouTube or Facebook live link. Room details disappear once results are published.
 - New match: minimum players and optional auto-cancel with full refund. Auto-cancel only runs while a match admin has the app open.
 - User status: active, inactive (set automatically after 30 days without a visit, or by an admin) and banned with a reason. Inactive users become active again when they open the app.
+- Menu drawer (language, Light/Dark/System theme, app download, share app with refer code, helpline, refer friend, about, privacy, terms, logout) and a notification bell with an unread dot and Read all.
+- Notifications: ban/unban, inactive/active, deposit/withdraw result, room released, cancelled match, admin messages, admin rewards and messages to all users. They show in the app and as browser alerts while the app is open. Real background push needs Firebase Cloud Messaging plus a server. Notifications older than 7 days are deleted automatically.
+- Referral: optional code at signup or later in Profile (one time). Admin -> Settings sets the bonus per refer and a special offer (target count + extra bonus). Bonuses go to the Bonus balance.
+- Matches: Game and Solo/Duo/Squad filters, tab counts, optional per-kill reward (the result sheet fills rewards from kills, still editable).
+- Admin -> Users: category chips with live counts (All, Active, Inactive, Banned, Admin, Co-Admin Match, Co-Admin Payment). Co-Admin (Payment) sees the pending payments count.
 
 ## Not built yet
 Phone OTP, username/phone login, 2FA, push notifications, auto-cancel, referral, leaderboard, support ticket inbox, analytics, device/IP anti-cheat.

@@ -24,6 +24,12 @@ const D = {
     players: 'Players', player: 'Player', reward: 'Reward', joinOk: 'Joined successfully!',
     watch: 'Watch live', mid: 'Match ID', back: 'Back', welcomeBack: 'Welcome back! Your account is active again.',
     minNote: 'Cancelled and refunded automatically if fewer than {n} players join.',
+    menu: 'Menu', language: 'Language', theme: 'Theme', light: 'Light', dark: 'Dark', system: 'System', shareApp: 'Share app', referFriend: 'Refer a friend',
+    notifs: 'Notifications', readAll: 'Read all', alertsOn: 'Turn on alerts', noNotifs: 'No notifications yet.',
+    refer: 'Refer and earn', myCode: 'My refer code', referred: 'Total referred', enterCode: 'Friend refer code', apply: 'Apply', refUsed: 'Code used',
+    referInfo: 'Earn ৳{n} bonus for every friend who uses your code.', offerInfo: 'Special offer: refer {t} friends and get an extra ৳{e} bonus! ({c}/{t})',
+    referOpt: 'Refer code (optional)', refOk: 'Refer code applied!', shareText: 'Join me on Arena BD and win cash in esports tournaments!',
+    allGames: 'All games', allTypes: 'All types', perKill: 'per kill',
   },
   bn: {
     matches: 'ম্যাচ', wallet: 'ওয়ালেট', staff: 'স্টাফ', logout: 'লগ আউট', login: 'লগইন', signup: 'সাইন আপ',
@@ -48,6 +54,12 @@ const D = {
     players: 'প্লেয়ার', player: 'প্লেয়ার', reward: 'পুরস্কার', joinOk: 'সফলভাবে যোগ দিয়েছেন!',
     watch: 'লাইভ দেখুন', mid: 'ম্যাচ ID', back: 'পিছনে', welcomeBack: 'স্বাগতম! আপনার অ্যাকাউন্ট আবার সক্রিয় হয়েছে।',
     minNote: '{n} জনের কম প্লেয়ার যোগ দিলে ম্যাচ বাতিল হবে এবং টাকা ফেরত দেওয়া হবে।',
+    menu: 'মেনু', language: 'ভাষা', theme: 'থিম', light: 'লাইট', dark: 'ডার্ক', system: 'সিস্টেম', shareApp: 'অ্যাপ শেয়ার করুন', referFriend: 'বন্ধুকে রেফার করুন',
+    notifs: 'নোটিফিকেশন', readAll: 'সব পড়া হয়েছে', alertsOn: 'অ্যালার্ট চালু করুন', noNotifs: 'এখনো কোনো নোটিফিকেশন নেই।',
+    refer: 'রেফার করুন, আয় করুন', myCode: 'আমার রেফার কোড', referred: 'মোট রেফার', enterCode: 'বন্ধুর রেফার কোড', apply: 'প্রয়োগ করুন', refUsed: 'ব্যবহৃত কোড',
+    referInfo: 'আপনার কোড ব্যবহার করলে প্রতিজন বন্ধুর জন্য ৳{n} বোনাস পাবেন।', offerInfo: 'বিশেষ অফার: {t} জন বন্ধুকে রেফার করলে অতিরিক্ত ৳{e} বোনাস! ({c}/{t})',
+    referOpt: 'রেফার কোড (ঐচ্ছিক)', refOk: 'রেফার কোড প্রয়োগ হয়েছে!', shareText: 'আমার সাথে Arena BD-তে যোগ দিন এবং ই-স্পোর্টস টুর্নামেন্টে নগদ টাকা জিতুন!',
+    allGames: 'সব গেম', allTypes: 'সব ধরন', perKill: 'প্রতি কিলে',
   },
 }
 

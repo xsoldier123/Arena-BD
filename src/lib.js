@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { collection, doc, getDocs, increment, limit, onSnapshot, query, runTransaction, serverTimestamp, where, writeBatch } from 'firebase/firestore'
+import { collection, doc, getDoc, getDocs, increment, limit, onSnapshot, query, runTransaction, serverTimestamp, where, writeBatch } from 'firebase/firestore'
 import { db } from './firebase'
 
 const E = {
@@ -64,6 +64,8 @@ export async function cleanup(me) {
   localStorage.cleanAt = Date.now()
   const ago = d => Date.now() - d * 864e5
   try {
+    const ns = await getDocs(query(collection(db, 'notifs'), where('createdAt', '<', new Date(ago(7))), limit(300)))
+    await wipe(ns.docs.map(d => d.ref))
     if (['admin', 'finance'].includes(me.role)) {
       for (const c of ['tx', 'payments']) {
         const s = await getDocs(query(collection(db, c), where('createdAt', '<', new Date(ago(30))), limit(300)))
@@ -75,9 +77,9 @@ export async function cleanup(me) {
       for (const d of s.docs) if (['completed', 'cancelled'].includes(d.data().status)) await removeMatch(d.id)
       const us = await getDocs(query(collection(db, 'users'), where('lastActive', '<', new Date(ago(30))), limit(100)))
       const stale = us.docs.filter(d => d.data().status === 'active')
-      for (let i = 0; i < stale.length; i += 20) {
+      for (let i = 0; i < stale.length; i += 10) {
         const b = writeBatch(db)
-        stale.slice(i, i + 20).forEach(d => b.update(d.ref, { status: 'inactive' }))
+        stale.slice(i, i + 10).forEach(d => { b.update(d.ref, { status: 'inactive' }); notify(b, d.id, 'Account inactive', 'You were away for 30 days. Open the app to become active again.', 'account') })
         await b.commit()
       }
     }
@@ -91,6 +93,8 @@ export async function setStatus(me, u, status, reason = '') {
   const b = writeBatch(db)
   b.update(doc(db, 'users', u.id), { status, banReason: status === 'banned' ? reason : '' })
   audit(b, me, status === 'banned' ? 'ban' : `set_${status}`, u.id, u.status || 'active', status)
+  notify(b, u.id, status === 'banned' ? 'Account banned' : status === 'active' ? 'Account activated' : 'Account inactive',
+    status === 'banned' ? `Reason: ${reason}` : status === 'active' ? 'Your account is active.' : 'Open the app to become active again.', 'account')
   await b.commit()
 }
 
@@ -105,6 +109,7 @@ export async function cancelMatch(x, me, auto = false) {
       const c = x.fee * n(p.data())
       tx.update(doc(db, 'users', p.id), { dep: increment(c), locked: increment(-c) })
       tx.set(doc(collection(db, 'tx')), { uid: p.id, type: 'refund', amount: c, ref: x.id, createdAt: serverTimestamp() })
+      tx.set(doc(collection(db, 'notifs')), { uid: p.id, title: 'Match cancelled', body: `${x.title} was cancelled. ৳${c} was refunded to your deposit balance.`, type: 'match', createdAt: serverTimestamp() })
     })
     tx.update(mRef, { status: 'cancelled' })
     tx.delete(doc(db, 'matches', x.id, 'room', 'info'))
@@ -122,4 +127,38 @@ export function watchAutoCancel(me) {
   })
   const t = setInterval(tick, 30000)
   return () => { off(); clearInterval(t) }
+}
+
+export const notify = (b, uid, title, body, type = 'info') =>
+  b.set(doc(collection(db, 'notifs')), { uid, title, body, type, createdAt: serverTimestamp() })
+
+export async function applyRef(uid, code) {
+  const c = code.trim().toUpperCase()
+  if (!c) throw new Error('Enter a refer code.')
+  const s = await getDoc(doc(db, 'codes', c))
+  if (!s.exists()) throw new Error('Refer code not found.')
+  const by = s.data().uid
+  if (by === uid) throw new Error('You cannot use your own code.')
+  const conf = (await getDoc(doc(db, 'config', 'app'))).data() || {}
+  const b = writeBatch(db)
+  b.set(doc(db, 'refs', uid), { by, code: c, at: serverTimestamp() })
+  b.update(doc(db, 'users', by), { bonus: increment(conf.refBonus || 0), refCount: increment(1) })
+  b.update(doc(db, 'users', uid), { refBy: c })
+  try { await b.commit() } catch (e) {
+    if (e.code === 'permission-denied') throw new Error('The refer code could not be applied. You may have used one already.')
+    throw e
+  }
+}
+
+export const shareText = (me, cfg, t) =>
+  [t('shareText'), `Web: ${location.origin}`, cfg.playStore && `Google Play: ${cfg.playStore}`, cfg.apk && `APK: ${cfg.apk}`, `${t('myCode')}: ${me.referCode}`].filter(Boolean).join('\n')
+export async function share(text) {
+  if (navigator.share) { try { await navigator.share({ title: 'Arena BD', text }) } catch {} } else { await navigator.clipboard.writeText(text); toast('Copied') }
+}
+
+export const getTheme = () => localStorage.theme || 'system'
+export const setTheme = v => {
+  localStorage.theme = v
+  if (v === 'system') document.documentElement.removeAttribute('data-theme')
+  else document.documentElement.setAttribute('data-theme', v)
 }

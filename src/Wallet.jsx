@@ -6,8 +6,8 @@ import { Ic, Copy, Field, Submit } from './ui'
 import { useBusy } from './lib'
 
 const BAL = [['dep', 'deposit', 'wallet'], ['win', 'winning', 'trophy'], ['bonus', 'bonus', 'gift'], ['locked', 'locked', 'lock']]
-const PLUS = ['deposit', 'prize', 'refund']
-const ICON = { deposit: 'circle-arrow-down', withdraw: 'circle-arrow-up', entry: 'gamepad', prize: 'trophy', refund: 'rotate-left' }
+const PLUS = ['deposit', 'prize', 'refund', 'bonus']
+const ICON = { deposit: 'circle-arrow-down', withdraw: 'circle-arrow-up', entry: 'gamepad', prize: 'trophy', refund: 'rotate-left', bonus: 'gift' }
 
 export default function Wallet({ me, cfg }) {
   const { t } = useT()

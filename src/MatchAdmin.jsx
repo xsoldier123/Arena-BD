@@ -2,13 +2,14 @@ import { useEffect, useState } from 'react'
 import { addDoc, collection, deleteDoc, doc, getDoc, getDocs, increment, onSnapshot, serverTimestamp, writeBatch } from 'firebase/firestore'
 import { db } from './firebase'
 import { Ic, Modal, Ask, Field, Toggle, Submit, AB, Loader, Copy } from './ui'
-import { list, audit, entry, pool, n, useBusy, toast, removeMatch, exportMatches, newMid, setStatus, cancelMatch } from './lib'
+import { list, audit, entry, pool, n, useBusy, toast, removeMatch, exportMatches, newMid, setStatus, cancelMatch, notify } from './lib'
 
 const SIZE = { solo: 1, duo: 2, squad: 4 }
-const blank = { title: '', game: '', time: '', type: 'solo', fee: '', prizeMode: 'fixed', prizeValue: '', max: 50, map: '', min: 2, autoCancel: false, rules: '' }
-const NUM = ['fee', 'prizeValue', 'max', 'min']
+const blank = { title: '', game: '', time: '', type: 'solo', fee: '', prizeMode: 'fixed', prizeValue: '', max: 50, map: '', min: 2, autoCancel: false, perKill: '', rules: '' }
+const NUM = ['fee', 'prizeValue', 'max', 'min', 'perKill']
+const OPT = ['perKill', 'map']
 const FORM = [['title', 'Title'], ['game', 'Game'], ['time', 'Start time', 'datetime-local'], ['type', 'Match type', ['solo', 'duo', 'squad']],
-  ['fee', 'Entry fee per player (৳)', 'number'], ['prizeMode', 'Prize mode', ['fixed', 'percent']], ['prizeValue', 'Prize (৳ or %)', 'number'],
+  ['fee', 'Entry fee per player (৳)', 'number'], ['prizeMode', 'Prize mode', ['fixed', 'percent']], ['prizeValue', 'Prize (৳ or %)', 'number'], ['perKill', 'Reward per kill (৳, optional)', 'number'],
   ['max', 'Max players', 'number'], ['min', 'Minimum players', 'number'], ['autoCancel', 'Auto-cancel and refund if the minimum is not met', 'check'], ['map', 'Map'], ['rules', 'Rules', 'area']]
 
 function GamePick({ value, onChange, setAsk }) {
@@ -120,7 +121,12 @@ function ResultSheet({ x, me, onClose }) {
   useEffect(() => {
     getDocs(collection(db, 'matches', x.id, 'players')).then(s => setRows(list(s).map(p => ({ ...p, place: p.place || '', kills: p.kills ?? '', reward: p.reward ?? '' }))))
   }, [x.id])
-  const set = (id, k, v) => setRows(rows.map(r => (r.id === id ? { ...r, [k]: v } : r)))
+  const set = (id, k, v) => setRows(rows.map(r => {
+    if (r.id !== id) return r
+    const next = { ...r, [k]: v }
+    if (k === 'kills' && x.perKill > 0) next.reward = String(Math.max(0, (Number(r.reward) || 0) + ((Number(v) || 0) - (Number(r.kills) || 0)) * x.perKill))
+    return next
+  }))
   if (!rows) return <Modal title="Result" onClose={onClose}><Loader /></Modal>
 
   const total = rows.reduce((s, r) => s + (Number(r.reward) || 0), 0), max = pool(x)
@@ -149,6 +155,7 @@ function ResultSheet({ x, me, onClose }) {
   return (
     <Modal title={`Result: ${x.title}`} onClose={onClose} sticky>
       <p className={total > max ? 'bad' : 'mut'}>Prize pool ৳{max}, assigned ৳{total}, teams {rows.length}</p>
+      {x.perKill > 0 && <p className="mut">Per kill ৳{x.perKill}: entering kills fills the reward automatically. You can still edit the reward to add extra.</p>}
       <Field i="magnifying-glass" placeholder="Search name or game ID" value={q} onChange={e => setQ(e.target.value)} />
       {shown.map(r => (
         <div className="card" key={r.id}>
@@ -230,9 +237,10 @@ export default function MatchAdmin({ me }) {
   const release = x => setAsk({
     title: 'Release room', fields: [['id', 'Room ID'], ['pass', 'Room password'], ['live', 'Live link (YouTube or Facebook, optional)', true]], ok: 'Release', done: 'Room released',
     onSubmit: async v => {
-      const live = url(v.live), b = writeBatch(db)
+      const live = url(v.live), b = writeBatch(db), ps = await getDocs(collection(db, 'matches', x.id, 'players'))
       b.set(doc(db, 'matches', x.id, 'room', 'info'), { id: v.id.trim(), pass: v.pass.trim() })
       b.update(doc(db, 'matches', x.id), { released: true, status: 'live', live })
+      ps.forEach(p => notify(b, p.id, 'Room details released', `${x.title}: open the match to see the Room ID and password.`, 'match'))
       audit(b, me, 'release_room', x.id, x.status, 'live')
       await b.commit()
     },
@@ -294,7 +302,7 @@ export default function MatchAdmin({ me }) {
                     {Array.isArray(o)
                       ? <select value={m[key]} onChange={upd(key)}>{o.map(x => <option key={x}>{x}</option>)}</select>
                       : o === 'area' ? <textarea value={m[key]} onChange={upd(key)} />
-                      : <input type={o || 'text'} value={m[key]} onChange={upd(key)} required />}
+                      : <input type={o || 'text'} value={m[key]} onChange={upd(key)} required={!OPT.includes(key)} />}
                   </label>
                 ))}
             <Submit busy={busy}><Ic n="floppy-disk" /> Publish match</Submit>

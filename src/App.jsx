@@ -1,9 +1,9 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { onAuthStateChanged } from 'firebase/auth'
-import { doc, onSnapshot, serverTimestamp, updateDoc } from 'firebase/firestore'
+import { doc, getDoc, increment, onSnapshot, serverTimestamp, setDoc, writeBatch } from 'firebase/firestore'
 import { auth, db } from './firebase'
 import { useT } from './i18n'
-import { cleanup, watchAutoCancel, toast } from './lib'
+import { cleanup, watchAutoCancel, toast, notify } from './lib'
 import { Ic } from './ui'
 import Auth from './Auth'
 import Landing from './Landing'
@@ -11,16 +11,22 @@ import Matches from './Matches'
 import Wallet from './Wallet'
 import Profile from './Profile'
 import Admin from './Admin'
+import Drawer from './Drawer'
+import { NotifSheet, useNotifs } from './Notifs'
 
 const ROLES = ['admin', 'finance', 'matchadmin']
 
 export default function App() {
-  const { t, lang, toggle } = useT()
+  const { t } = useT()
   const [user, setUser] = useState()
   const [me, setMe] = useState(null)
   const [cfg, setCfg] = useState({})
   const [tab, setTab] = useState('matches')
   const [view, setView] = useState('home')
+  const [menu, setMenu] = useState(false)
+  const [bell, setBell] = useState(false)
+  const claiming = useRef(false)
+  const nt = useNotifs(me)
 
   useEffect(() => onAuthStateChanged(auth, u => { setUser(u || null); if (!u) setView('home') }), [])
   useEffect(() => {
@@ -36,10 +42,26 @@ export default function App() {
     if (!me || me.status === 'banned') return
     const last = me.lastActive?.toMillis?.() || 0
     if (me.status === 'inactive' || Date.now() - last > 36e5) {
-      updateDoc(doc(db, 'users', me.id), { lastActive: serverTimestamp(), ...(me.status === 'inactive' && { status: 'active' }) })
-        .then(() => me.status === 'inactive' && toast(t('welcomeBack'))).catch(() => {})
+      const b = writeBatch(db), back = me.status === 'inactive'
+      b.update(doc(db, 'users', me.id), { lastActive: serverTimestamp(), ...(back && { status: 'active' }) })
+      if (back) notify(b, me.id, 'Welcome back', 'Your account is active again.', 'account')
+      b.commit().then(() => back && toast(t('welcomeBack'))).catch(() => {})
     }
   }, [me && me.id, me && me.status])
+  useEffect(() => {
+    if (me && me.referCode) {
+      getDoc(doc(db, 'codes', me.referCode)).then(s => (s.exists() ? null : setDoc(doc(db, 'codes', me.referCode), { uid: me.id }))).catch(() => {})
+    }
+  }, [me && me.id])
+  useEffect(() => {
+    if (!me || claiming.current || !cfg.offerOn || !(cfg.offerTarget > 0) || (me.refCount || 0) < cfg.offerTarget || me.offerDone === cfg.offerTarget) return
+    claiming.current = true
+    const b = writeBatch(db)
+    b.update(doc(db, 'users', me.id), { bonus: increment(cfg.offerExtra || 0), offerDone: cfg.offerTarget })
+    notify(b, me.id, 'Special offer reward', `You reached ${cfg.offerTarget} referrals! ৳${cfg.offerExtra || 0} bonus added.`, 'reward')
+    b.commit().catch(() => {}).finally(() => { claiming.current = false })
+  }, [me && me.refCount, me && me.offerDone, cfg.offerOn, cfg.offerTarget, cfg.offerExtra])
+
   if (user === undefined || (user && !me)) return <div className="splash"><Ic n="gamepad" /><span>ARENA BD</span></div>
   if (!user) return view === 'home' ? <Landing go={setView} /> : <Auth start={view} onBack={() => setView('home')} />
   if (me.status === 'banned') return <div className="pad"><p><Ic n="ban" /> {t('suspended')}</p><p className="mut">{me.banReason}</p></div>
@@ -50,8 +72,9 @@ export default function App() {
   return (
     <>
       <header>
+        <button className="ico" onClick={() => setMenu(true)} aria-label={t('menu')}><Ic n="bars" /></button>
         <b className="brand"><Ic n="gamepad" /> ARENA BD</b>
-        <button className="ico" onClick={toggle} aria-label="Language"><Ic n="language" /> {lang === 'bn' ? 'EN' : 'বাং'}</button>
+        <button className="ico bell" onClick={() => setBell(true)} aria-label={t('notifs')}><Ic n="bell" />{nt.unread > 0 && <span className="dot" />}</button>
       </header>
       <main key={tab}>
         {tab === 'matches' && <Matches me={me} />}
@@ -62,6 +85,8 @@ export default function App() {
       <nav>
         {tabs.map(([k, i]) => <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}><Ic n={i} /><span>{t(k)}</span></button>)}
       </nav>
+      {menu && <Drawer me={me} cfg={cfg} go={setTab} onClose={() => setMenu(false)} />}
+      {bell && <NotifSheet nt={nt} me={me} onClose={() => setBell(false)} />}
     </>
   )
 }

@@ -6,6 +6,7 @@ import { Ic } from './ui'
 
 const L = {
   en: {
+    browser: 'Open in browser', dlBtn: 'Download app', su: 'Sign up',
     tag: 'Bangladesh mobile esports', h1: ['Play.', 'Win.', 'Get paid.'],
     sub: 'Join solo, duo and squad tournaments from your phone. Pay a small entry fee, play with friends and win real cash prizes.',
     signup: 'Sign up free', login: 'Log in', watch: 'Watch how to play', why: 'Why players love Arena BD',
@@ -19,6 +20,7 @@ const L = {
     web: 'Or keep using it in your browser.', foot: '18+ only. Play responsibly.',
   },
   bn: {
+    browser: 'ব্রাউজারে খুলুন', dlBtn: 'অ্যাপ ডাউনলোড', su: 'সাইন আপ',
     tag: 'বাংলাদেশের মোবাইল ই-স্পোর্টস', h1: ['খেলুন।', 'জিতুন।', 'টাকা পান।'],
     sub: 'ফোন থেকেই সোলো, ডুও ও স্কোয়াড টুর্নামেন্টে যোগ দিন। সামান্য এন্ট্রি ফি দিয়ে বন্ধুদের সাথে খেলুন এবং জিতে নিন নগদ পুরস্কার।',
     signup: 'ফ্রি সাইন আপ', login: 'লগইন', watch: 'কীভাবে খেলবেন দেখুন', why: 'কেন খেলোয়াড়রা Arena BD ভালোবাসে',
@@ -38,6 +40,8 @@ export default function Landing({ go }) {
   const [cfg, setCfg] = useState({})
   useEffect(() => onSnapshot(doc(db, 'config', 'public'), s => setCfg(s.data() || {}), () => {}), [])
   const c = L[lang]
+  const dl = cfg.playStore && !cfg.apk ? cfg.playStore : cfg.apk && !cfg.playStore ? cfg.apk : null
+  const ext = { target: '_blank', rel: 'noreferrer' }
   return (
     <div className="lp">
       <header className="lh">
@@ -45,6 +49,7 @@ export default function Landing({ go }) {
         <span>
           <button className="ico" onClick={toggle} aria-label="Language"><Ic n="language" /> {lang === 'bn' ? 'EN' : 'বাং'}</button>
           <button className="btn" onClick={() => go('login')}>{c.login}</button>
+          <button className="btn pri" onClick={() => go('signup')}>{c.su}</button>
         </span>
       </header>
       <section className="hero">
@@ -52,8 +57,9 @@ export default function Landing({ go }) {
         <h1>{c.h1[0]} <em>{c.h1[1]}</em> {c.h1[2]}</h1>
         <p className="mut">{c.sub}</p>
         <div className="cta">
-          <button className="btn pri" onClick={() => go('signup')}><Ic n="user-plus" /> {c.signup}</button>
-          {cfg.howToUse && <a className="btn" href={cfg.howToUse} target="_blank" rel="noreferrer"><Ic n="circle-play" /> {c.watch}</a>}
+          <button className="btn pri" onClick={() => go('signup')}><Ic n="globe" /> {c.browser}</button>
+          <a className="btn" href={dl || '#get'} {...(dl ? ext : {})}><Ic n="download" /> {c.dlBtn}</a>
+          <a className="btn" href={cfg.howToUse || '#how'} {...(cfg.howToUse ? ext : {})}><Ic n="circle-play" /> {c.watch}</a>
         </div>
       </section>
       <section>
@@ -62,13 +68,13 @@ export default function Landing({ go }) {
           {c.feats.map(([i, t, d]) => <div className="card" key={t}><span className="fi"><Ic n={i} /></span><b>{t}</b><p className="mut">{d}</p></div>)}
         </div>
       </section>
-      <section>
+      <section id="how">
         <h2>{c.how}</h2>
         {c.steps.map(([i, t, d], k) => (
           <div className="step" key={t}><span className="num">{k + 1}</span><div><b><Ic n={i} /> {t}</b><p className="mut">{d}</p></div></div>
         ))}
       </section>
-      <section className="card dl">
+      <section id="get" className="card dl">
         <h2>{c.get}</h2>
         <p className="mut">{c.getSub}</p>
         <div className="cta">

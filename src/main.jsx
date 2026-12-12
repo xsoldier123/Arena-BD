@@ -5,6 +5,9 @@ import '@fortawesome/fontawesome-free/css/brands.min.css'
 import { I18n } from './i18n'
 import { Toasts } from './ui'
 import App from './App'
+import { getTheme, setTheme } from './lib'
 import './index.css'
+
+setTheme(getTheme())
 
 createRoot(document.getElementById('root')).render(<I18n><App /><Toasts /></I18n>)
