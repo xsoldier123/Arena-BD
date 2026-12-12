@@ -9,5 +9,6 @@ import { getTheme, setTheme } from './lib'
 import './index.css'
 
 setTheme(getTheme())
+if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}))
 
 createRoot(document.getElementById('root')).render(<I18n><App /><Toasts /></I18n>)

@@ -144,3 +144,5 @@ header .brand{flex:1;text-align:center}
 .sel{user-select:all}
 .fl{display:flex;gap:8px;margin-bottom:14px}
 .fl select{margin:0}
+.prompt{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:10px 14px;background:var(--card);border-bottom:1px solid var(--line)}
+.prompt .btn{width:auto;min-height:36px}

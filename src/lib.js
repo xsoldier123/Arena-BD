@@ -76,7 +76,7 @@ export async function cleanup(me) {
       const s = await getDocs(query(collection(db, 'matches'), where('time', '<', ago(90)), limit(10)))
       for (const d of s.docs) if (['completed', 'cancelled'].includes(d.data().status)) await removeMatch(d.id)
       const us = await getDocs(query(collection(db, 'users'), where('lastActive', '<', new Date(ago(30))), limit(100)))
-      const stale = us.docs.filter(d => d.data().status === 'active')
+      const stale = us.docs.filter(d => d.data().status === 'active' && (me.role === 'admin' || (d.data().role || 'user') === 'user'))
       for (let i = 0; i < stale.length; i += 10) {
         const b = writeBatch(db)
         stale.slice(i, i + 10).forEach(d => { b.update(d.ref, { status: 'inactive' }); notify(b, d.id, 'Account inactive', 'You were away for 30 days. Open the app to become active again.', 'account') })
@@ -161,4 +161,13 @@ export const setTheme = v => {
   localStorage.theme = v
   if (v === 'system') document.documentElement.removeAttribute('data-theme')
   else document.documentElement.setAttribute('data-theme', v)
+}
+
+export async function popup(title, body) {
+  if (!window.Notification || Notification.permission !== 'granted') return
+  try {
+    const reg = navigator.serviceWorker && await navigator.serviceWorker.getRegistration()
+    if (reg) { await reg.showNotification(title, { body, tag: `${title}${body}`, data: { url: '/' } }); return }
+  } catch {}
+  try { new Notification(title, { body }) } catch {}
 }

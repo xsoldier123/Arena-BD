@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { onAuthStateChanged } from 'firebase/auth'
+import { onAuthStateChanged, signOut } from 'firebase/auth'
 import { doc, getDoc, increment, onSnapshot, serverTimestamp, setDoc, writeBatch } from 'firebase/firestore'
 import { auth, db } from './firebase'
 import { useT } from './i18n'
@@ -12,7 +12,7 @@ import Wallet from './Wallet'
 import Profile from './Profile'
 import Admin from './Admin'
 import Drawer from './Drawer'
-import { NotifSheet, useNotifs } from './Notifs'
+import { AlertPrompt, NotifSheet, useNotifs } from './Notifs'
 
 const ROLES = ['admin', 'finance', 'matchadmin']
 
@@ -64,7 +64,16 @@ export default function App() {
 
   if (user === undefined || (user && !me)) return <div className="splash"><Ic n="gamepad" /><span>ARENA BD</span></div>
   if (!user) return view === 'home' ? <Landing go={setView} /> : <Auth start={view} onBack={() => setView('home')} />
-  if (me.status === 'banned') return <div className="pad"><p><Ic n="ban" /> {t('suspended')}</p><p className="mut">{me.banReason}</p></div>
+  const wa = cfg.whatsapp && `https://wa.me/${cfg.whatsapp.replace(/\D/g, '')}`
+  if (me.status === 'banned') return (
+    <div className="pad center">
+      <h3><Ic n="ban" /> {t('suspended')}</h3>
+      {me.banReason && <p className="err">{me.banReason}</p>}
+      <p className="mut">{t('appeal')}</p>
+      {wa && <a className="btn pri" style={{ marginBottom: 10 }} href={wa} target="_blank" rel="noreferrer"><Ic n="headset" /> {t('whatsapp')}</a>}
+      <button className="btn" onClick={() => signOut(auth)}><Ic n="right-from-bracket" /> {t('logout')}</button>
+    </div>
+  )
   const staff = ROLES.includes(me.role)
   if (cfg.maintenance && !staff) return <p className="pad"><Ic n="screwdriver-wrench" /> {t('maint')}</p>
 
@@ -76,6 +85,7 @@ export default function App() {
         <b className="brand"><Ic n="gamepad" /> ARENA BD</b>
         <button className="ico bell" onClick={() => setBell(true)} aria-label={t('notifs')}><Ic n="bell" />{nt.unread > 0 && <span className="dot" />}</button>
       </header>
+      <AlertPrompt />
       <main key={tab}>
         {tab === 'matches' && <Matches me={me} />}
         {tab === 'wallet' && <Wallet me={me} cfg={cfg} />}

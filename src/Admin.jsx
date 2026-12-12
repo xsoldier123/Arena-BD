@@ -98,6 +98,7 @@ function Users({ me }) {
   })
   const shown = (rows || []).filter(u => `${u.name} ${u.email} ${u.referCode}`.toLowerCase().includes(q.toLowerCase()))
   const at = d => (d ? d.toDate().toLocaleString() : '-')
+  const canSet = u => u.id !== me.id && (me.role === 'admin' || (u.role || 'user') === 'user')
   return (
     <>
       <div className="tabs">
@@ -117,14 +118,14 @@ function Users({ me }) {
             {CT.map(([k, f]) => u.contacts?.[k] && <a key={k} className="chip" href={f(u.contacts[k])} target="_blank" rel="noreferrer"><Ic b n={k} /> {u.contacts[k]}</a>)}
           </div>
           <div className="row">
-            {me.role === 'admin' && (
+            {me.role === 'admin' && u.id !== me.id && (
               <select value={u.role} onChange={e => attempt(() => role(u, e.target.value), 'Role updated')}>
                 {['user', 'finance', 'matchadmin', 'admin'].map(r => <option key={r}>{r}</option>)}
               </select>
             )}
-            <select value={u.status || 'active'} onChange={e => status(u, e.target.value)}>
-              {['active', 'inactive', 'banned'].map(r => <option key={r}>{r}</option>)}
-            </select>
+            {canSet(u)
+              ? <select value={u.status || 'active'} onChange={e => status(u, e.target.value)}>{['active', 'inactive', 'banned'].map(r => <option key={r}>{r}</option>)}</select>
+              : <span className="mut">{u.id === me.id ? 'This is your account' : 'Only the main admin can change staff accounts'}</span>}
           </div>
           <div className="row" style={{ marginTop: 10 }}>
             <button className="btn" onClick={() => say(u)}><Ic n="envelope" /> Message</button>

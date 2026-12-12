@@ -6,7 +6,7 @@ import { Ic } from './ui'
 
 const L = {
   en: {
-    browser: 'Open in browser', dlBtn: 'Download app', su: 'Sign up',
+    browser: 'Open in browser', dlBtn: 'Download app',
     tag: 'Bangladesh mobile esports', h1: ['Play.', 'Win.', 'Get paid.'],
     sub: 'Join solo, duo and squad tournaments from your phone. Pay a small entry fee, play with friends and win real cash prizes.',
     signup: 'Sign up free', login: 'Log in', watch: 'Watch how to play', why: 'Why players love Arena BD',
@@ -20,7 +20,7 @@ const L = {
     web: 'Or keep using it in your browser.', foot: '18+ only. Play responsibly.',
   },
   bn: {
-    browser: 'ব্রাউজারে খুলুন', dlBtn: 'অ্যাপ ডাউনলোড', su: 'সাইন আপ',
+    browser: 'ব্রাউজারে খুলুন', dlBtn: 'অ্যাপ ডাউনলোড',
     tag: 'বাংলাদেশের মোবাইল ই-স্পোর্টস', h1: ['খেলুন।', 'জিতুন।', 'টাকা পান।'],
     sub: 'ফোন থেকেই সোলো, ডুও ও স্কোয়াড টুর্নামেন্টে যোগ দিন। সামান্য এন্ট্রি ফি দিয়ে বন্ধুদের সাথে খেলুন এবং জিতে নিন নগদ পুরস্কার।',
     signup: 'ফ্রি সাইন আপ', login: 'লগইন', watch: 'কীভাবে খেলবেন দেখুন', why: 'কেন খেলোয়াড়রা Arena BD ভালোবাসে',
@@ -49,7 +49,6 @@ export default function Landing({ go }) {
         <span>
           <button className="ico" onClick={toggle} aria-label="Language"><Ic n="language" /> {lang === 'bn' ? 'EN' : 'বাং'}</button>
           <button className="btn" onClick={() => go('login')}>{c.login}</button>
-          <button className="btn pri" onClick={() => go('signup')}>{c.su}</button>
         </span>
       </header>
       <section className="hero">

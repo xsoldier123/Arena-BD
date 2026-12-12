@@ -30,6 +30,9 @@ const D = {
     referInfo: 'Earn ৳{n} bonus for every friend who uses your code.', offerInfo: 'Special offer: refer {t} friends and get an extra ৳{e} bonus! ({c}/{t})',
     referOpt: 'Refer code (optional)', refOk: 'Refer code applied!', shareText: 'Join me on Arena BD and win cash in esports tournaments!',
     allGames: 'All games', allTypes: 'All types', perKill: 'per kill',
+    clearAll: 'Clear all', cleared: 'Notifications cleared', alertsAsk: 'Turn on notifications to get room details, payment updates and messages.',
+    later: 'Later', blocked: 'Notifications are blocked in your browser settings.', testAlert: 'Test alert',
+    appeal: 'If you think this is a mistake, contact our helpline.',
   },
   bn: {
     matches: 'ম্যাচ', wallet: 'ওয়ালেট', staff: 'স্টাফ', logout: 'লগ আউট', login: 'লগইন', signup: 'সাইন আপ',
@@ -60,6 +63,9 @@ const D = {
     referInfo: 'আপনার কোড ব্যবহার করলে প্রতিজন বন্ধুর জন্য ৳{n} বোনাস পাবেন।', offerInfo: 'বিশেষ অফার: {t} জন বন্ধুকে রেফার করলে অতিরিক্ত ৳{e} বোনাস! ({c}/{t})',
     referOpt: 'রেফার কোড (ঐচ্ছিক)', refOk: 'রেফার কোড প্রয়োগ হয়েছে!', shareText: 'আমার সাথে Arena BD-তে যোগ দিন এবং ই-স্পোর্টস টুর্নামেন্টে নগদ টাকা জিতুন!',
     allGames: 'সব গেম', allTypes: 'সব ধরন', perKill: 'প্রতি কিলে',
+    clearAll: 'সব মুছুন', cleared: 'নোটিফিকেশন মুছে ফেলা হয়েছে', alertsAsk: 'রুমের তথ্য, পেমেন্ট আপডেট ও মেসেজ পেতে নোটিফিকেশন চালু করুন।',
+    later: 'পরে', blocked: 'ব্রাউজার সেটিংসে নোটিফিকেশন ব্লক করা আছে।', testAlert: 'টেস্ট অ্যালার্ট',
+    appeal: 'আপনি যদি মনে করেন এটি ভুল, তাহলে আমাদের হেল্পলাইনে যোগাযোগ করুন।',
   },
 }
 

@@ -33,7 +33,9 @@ service cloud.firestore {
           || (only(['lastActive', 'status']) && request.resource.data.lastActive == request.time
             && (request.resource.data.status == resource.data.status
               || (resource.data.status == 'inactive' && request.resource.data.status == 'active')))
-          || (only(['notifSeen']) && request.resource.data.notifSeen == request.time)
+          || (only(['notifSeen', 'notifCleared']) && request.resource.data.notifSeen == request.time
+            && (request.resource.data.get('notifCleared', null) == resource.data.get('notifCleared', null)
+              || request.resource.data.get('notifCleared', null) == request.time))
           || (only(['refBy']) && !('refBy' in resource.data) && existsAfter(R(request.auth.uid)))
           || (only(['bonus', 'offerDone']) && cfg().get('offerOn', false) == true && cfg().get('offerTarget', 0) > 0
             && resource.data.get('refCount', 0) >= cfg().get('offerTarget', 0)
@@ -45,9 +47,10 @@ service cloud.firestore {
           && getAfter(R(request.auth.uid)).data.by == u
           && request.resource.data.refCount == resource.data.get('refCount', 0) + 1
           && request.resource.data.bonus == resource.data.bonus + cfg().get('refBonus', 0))
-        || isAdmin()
+        || (isAdmin() && (request.auth.uid != u || (request.resource.data.status != 'banned' && request.resource.data.role == 'admin')))
         || (isFin() && only(['dep', 'win', 'wCount']))
-        || (isMatch() && only(['dep', 'locked', 'win', 'completed', 'kills', 'wins', 'status', 'banReason']));
+        || (isMatch() && only(['dep', 'locked', 'win', 'completed', 'kills', 'wins']))
+        || (isMatch() && only(['status', 'banReason']) && request.auth.uid != u && resource.data.role == 'user');
       match /joins/{j} {
         allow read: if request.auth.uid == u || isStaff();
         allow create, update: if request.auth.uid == u;
@@ -74,8 +77,8 @@ service cloud.firestore {
     match /notifs/{id} {
       allow read: if request.auth != null && (resource.data.uid == request.auth.uid || resource.data.uid == 'all' || isStaff());
       allow create: if isStaff() || request.resource.data.uid == request.auth.uid;
-      allow delete: if resource.data.createdAt < request.time - duration.value(7, 'd')
-        && (resource.data.uid == request.auth.uid || isStaff());
+      allow delete: if resource.data.uid == request.auth.uid
+        || (isStaff() && resource.data.createdAt < request.time - duration.value(7, 'd'));
     }
 
     match /matches/{m} {

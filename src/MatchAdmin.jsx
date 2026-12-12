@@ -56,7 +56,7 @@ function PRow({ nm, gid, u, me, setAsk }) {
     <div className="pl">
       <div className="row">
         <span><Ic n="user" /> {nm} <span className="mut">{gid}</span></span>
-        {u.status === 'banned' ? <span className="badge bad">banned</span> : <button className="ico" onClick={ban} aria-label="Ban user"><Ic n="ban" /></button>}
+        {u.status === 'banned' ? <span className="badge bad">banned</span> : u.id !== me.id && (me.role === 'admin' || (u.role || 'user') === 'user') && <button className="ico" onClick={ban} aria-label="Ban user"><Ic n="ban" /></button>}
       </div>
       {u.email && <Copy text={u.email} />}
     </div>
