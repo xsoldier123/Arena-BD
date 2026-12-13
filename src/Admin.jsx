@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { collection, doc, getCountFromServer, increment, limit, onSnapshot, orderBy, query, where, writeBatch } from 'firebase/firestore'
+import { collection, doc, getCountFromServer, increment, limit, onSnapshot, orderBy, query, updateDoc, where, writeBatch } from 'firebase/firestore'
 import { db } from './firebase'
 import { Ic, Field, Ask, AB, Loader, Toggle } from './ui'
 import { list, audit, entry, attempt, setStatus, notify } from './lib'
@@ -96,7 +96,7 @@ function Users({ me }) {
       await b.commit()
     },
   })
-  const shown = (rows || []).filter(u => `${u.name} ${u.email} ${u.referCode}`.toLowerCase().includes(q.toLowerCase()))
+  const shown = (rows || []).filter(u => `${u.name} ${u.email} ${u.phone || ''} ${u.referCode}`.toLowerCase().includes(q.toLowerCase()))
   const at = d => (d ? d.toDate().toLocaleString() : '-')
   const canSet = u => u.id !== me.id && (me.role === 'admin' || (u.role || 'user') === 'user')
   return (
@@ -107,7 +107,7 @@ function Users({ me }) {
       <Field i="magnifying-glass" placeholder="Search name, email or ID" value={q} onChange={e => setQ(e.target.value)} />
       {me.role === 'admin' && <button className="btn" style={{ marginBottom: 12 }} onClick={() => say(null)}><Ic n="bullhorn" /> Message all users</button>}
       {!rows ? <Loader /> : shown.map(u => (
-        <Toggle key={u.id} title={<><b>{u.name}</b> <span className={`badge ${u.status === 'banned' ? 'bad' : u.status === 'inactive' ? '' : 'ok'}`}>{u.status || 'active'}</span><span className="mut" style={{ display: 'block' }}>{u.email}</span></>}>
+        <Toggle key={u.id} title={<><b>{u.name}</b> <span className={`badge ${u.status === 'banned' ? 'bad' : u.status === 'inactive' ? '' : 'ok'}`}>{u.status || 'active'}</span><span className="mut" style={{ display: 'block' }}>{u.email || u.phone}</span></>}>
           <div className="mut">ID {u.referCode}, role {u.role}</div>
           <div className="mut">Deposit ৳{u.dep}, Winning ৳{u.win}, Bonus ৳{u.bonus || 0}, Locked ৳{u.locked}</div>
           <div className="mut">Matches {u.joined || 0}, kills {u.kills || 0}, wins {u.wins || 0}, referred {u.refCount || 0}</div>
@@ -130,6 +130,7 @@ function Users({ me }) {
           <div className="row" style={{ marginTop: 10 }}>
             <button className="btn" onClick={() => say(u)}><Ic n="envelope" /> Message</button>
             {me.role === 'admin' && <button className="btn" onClick={() => reward(u)}><Ic n="gift" /> Reward</button>}
+            {me.role === 'admin' && u.twoFA && <AB className="btn" ok="2FA turned off" onClick={() => updateDoc(doc(db, 'users', u.id), { twoFA: false })}><Ic n="shield-halved" /> Turn off 2FA</AB>}
           </div>
         </Toggle>
       ))}
@@ -144,7 +145,7 @@ function Settings({ me, cfg }) {
   const save = async () => {
     const b = writeBatch(db)
     b.set(doc(db, 'config', 'app'), { ...v, refBonus: Number(v.refBonus) || 0, offerTarget: Number(v.offerTarget) || 0, offerExtra: Number(v.offerExtra) || 0, offerOn: !!v.offerOn }, { merge: true })
-    b.set(doc(db, 'config', 'public'), Object.fromEntries(['playStore', 'apk', 'howToUse', 'howToDownload', 'whatsapp'].map(k => [k, v[k] || ''])))
+    b.set(doc(db, 'config', 'public'), Object.fromEntries(['playStore', 'apk', 'howToUse', 'howToDownload', 'whatsapp', 'about', 'terms', 'privacy'].map(k => [k, v[k] || ''])))
     audit(b, me, 'settings', 'config', null, 'updated')
     await b.commit()
   }

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { doc, onSnapshot } from 'firebase/firestore'
 import { db } from './firebase'
 import { useT } from './i18n'
-import { Ic } from './ui'
+import { Ic, Modal } from './ui'
 
 const L = {
   en: {
@@ -18,6 +18,7 @@ const L = {
       ['gamepad', 'Join a match', 'Pick a match and enter your player name and ID.'], ['trophy', 'Play and win', 'Get the room details, play, and collect your winnings.']],
     get: 'Get the app', getSub: 'Install Arena BD on your phone for the fastest experience.', play: 'Google Play', apk: 'Download APK',
     web: 'Or keep using it in your browser.', foot: '18+ only. Play responsibly.',
+    about: 'About us', privacy: 'Privacy policy', terms: 'Terms and conditions', dev: 'Developed by',
   },
   bn: {
     browser: 'ব্রাউজারে খুলুন', dlBtn: 'অ্যাপ ডাউনলোড',
@@ -32,12 +33,14 @@ const L = {
       ['gamepad', 'ম্যাচে যোগ দিন', 'একটি ম্যাচ বেছে নিন এবং আপনার প্লেয়ারের নাম ও ID দিন।'], ['trophy', 'খেলুন ও জিতুন', 'রুমের তথ্য নিন, খেলুন এবং জেতা টাকা তুলে নিন।']],
     get: 'অ্যাপ ডাউনলোড করুন', getSub: 'দ্রুততম অভিজ্ঞতার জন্য আপনার ফোনে Arena BD ইনস্টল করুন।', play: 'Google Play', apk: 'APK ডাউনলোড',
     web: 'অথবা ব্রাউজারেই ব্যবহার চালিয়ে যান।', foot: 'শুধুমাত্র ১৮+। দায়িত্বের সাথে খেলুন।',
+    about: 'আমাদের সম্পর্কে', privacy: 'গোপনীয়তা নীতি', terms: 'শর্তাবলী', dev: 'ডেভেলপ করেছেন',
   },
 }
 
 export default function Landing({ go }) {
   const { lang, toggle } = useT()
   const [cfg, setCfg] = useState({})
+  const [page, setPage] = useState(null)
   useEffect(() => onSnapshot(doc(db, 'config', 'public'), s => setCfg(s.data() || {}), () => {}), [])
   const c = L[lang]
   const dl = cfg.playStore && !cfg.apk ? cfg.playStore : cfg.apk && !cfg.playStore ? cfg.apk : null
@@ -83,7 +86,14 @@ export default function Landing({ go }) {
         <p className="mut">{c.web}</p>
         <div className="cta"><button className="btn pri" onClick={() => go('signup')}><Ic n="user-plus" /> {c.signup}</button></div>
       </section>
-      <footer className="mut">{c.foot}</footer>
+      <footer className="lf">
+        <div className="lfl">
+          {['about', 'privacy', 'terms'].map(k => <button key={k} className="link" onClick={() => setPage(k)}>{c[k]}</button>)}
+        </div>
+        <p className="mut">{c.foot}</p>
+        <a href="https://ebrat222.github.io/portfolio/" target="_blank" rel="noreferrer">{c.dev} Ebrat</a>
+      </footer>
+      {page && <Modal title={c[page]} onClose={() => setPage(null)}><p className="pre">{cfg[page] || '-'}</p></Modal>}
     </div>
   )
 }

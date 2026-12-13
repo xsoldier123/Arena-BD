@@ -3,13 +3,15 @@ import { onAuthStateChanged, signOut } from 'firebase/auth'
 import { doc, getDoc, increment, onSnapshot, serverTimestamp, setDoc, writeBatch } from 'firebase/firestore'
 import { auth, db } from './firebase'
 import { useT } from './i18n'
-import { cleanup, watchAutoCancel, toast, notify } from './lib'
+import { cleanup, watchAutoCancel, toast, notify, ymKey } from './lib'
 import { Ic } from './ui'
 import Auth from './Auth'
 import Landing from './Landing'
 import Matches from './Matches'
 import Wallet from './Wallet'
 import Profile from './Profile'
+import Board from './Board'
+import Setup from './Setup'
 import Admin from './Admin'
 import Drawer from './Drawer'
 import { AlertPrompt, NotifSheet, useNotifs } from './Notifs'
@@ -21,17 +23,19 @@ export default function App() {
   const [user, setUser] = useState()
   const [me, setMe] = useState(null)
   const [cfg, setCfg] = useState({})
+  const [ready, setReady] = useState(false)
   const [tab, setTab] = useState('matches')
   const [view, setView] = useState('home')
   const [menu, setMenu] = useState(false)
   const [bell, setBell] = useState(false)
   const claiming = useRef(false)
   const nt = useNotifs(me)
+  const ym = ymKey()
 
   useEffect(() => onAuthStateChanged(auth, u => { setUser(u || null); if (!u) setView('home') }), [])
   useEffect(() => {
-    if (!user) return setMe(null)
-    const a = onSnapshot(doc(db, 'users', user.uid), s => setMe(s.exists() ? { id: s.id, ...s.data() } : null))
+    if (!user) { setMe(null); setReady(false); return }
+    const a = onSnapshot(doc(db, 'users', user.uid), s => { setMe(s.exists() ? { id: s.id, ...s.data() } : null); setReady(true) })
     const b = onSnapshot(doc(db, 'config', 'app'), s => setCfg(s.data() || {}))
     return () => { a(); b() }
   }, [user])
@@ -62,8 +66,14 @@ export default function App() {
     b.commit().catch(() => {}).finally(() => { claiming.current = false })
   }, [me && me.refCount, me && me.offerDone, cfg.offerOn, cfg.offerTarget, cfg.offerExtra])
 
-  if (user === undefined || (user && !me)) return <div className="splash"><Ic n="gamepad" /><span>ARENA BD</span></div>
+  useEffect(() => {
+    if (!me || me.status === 'banned') return
+    setDoc(doc(db, 'board', me.id), { name: me.name, kills: me.kills || 0, earned: me.earned || 0, refs: me.refCount || 0, mo: me.mo || {}, ['r_' + ym]: me['r_' + ym] || 0 }, { merge: true }).catch(() => {})
+  }, [me && me.name, me && me.kills, me && me.earned, me && me.refCount, me && JSON.stringify(me.mo || {}), me && me['r_' + ym], me && me.status === 'banned'])
+
+  if (user === undefined || (user && !ready)) return <div className="splash"><Ic n="gamepad" /><span>ARENA BD</span></div>
   if (!user) return view === 'home' ? <Landing go={setView} /> : <Auth start={view} onBack={() => setView('home')} />
+  if (!me) return <Setup user={user} />
   const wa = cfg.whatsapp && `https://wa.me/${cfg.whatsapp.replace(/\D/g, '')}`
   if (me.status === 'banned') return (
     <div className="pad center">
@@ -77,7 +87,7 @@ export default function App() {
   const staff = ROLES.includes(me.role)
   if (cfg.maintenance && !staff) return <p className="pad"><Ic n="screwdriver-wrench" /> {t('maint')}</p>
 
-  const tabs = [['matches', 'gamepad'], ['wallet', 'wallet'], ['profile', 'user'], ...(staff ? [['admin', 'shield-halved']] : [])]
+  const tabs = [['matches', 'gamepad'], ['board', 'ranking-star'], ['wallet', 'wallet'], ['profile', 'user'], ...(staff ? [['admin', 'shield-halved']] : [])]
   return (
     <>
       <header>
@@ -86,8 +96,9 @@ export default function App() {
         <button className="ico bell" onClick={() => setBell(true)} aria-label={t('notifs')}><Ic n="bell" />{nt.unread > 0 && <span className="dot" />}</button>
       </header>
       <AlertPrompt />
-      <main key={tab}>
+      <main key={tab} className={tab === 'matches' ? 'wide' : ''}>
         {tab === 'matches' && <Matches me={me} />}
+        {tab === 'board' && <Board me={me} />}
         {tab === 'wallet' && <Wallet me={me} cfg={cfg} />}
         {tab === 'profile' && <Profile me={me} cfg={cfg} />}
         {tab === 'admin' && staff && <Admin me={me} cfg={cfg} />}

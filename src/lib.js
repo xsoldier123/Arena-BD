@@ -1,9 +1,9 @@
 import { useState } from 'react'
 import { collection, doc, getDoc, getDocs, increment, limit, onSnapshot, query, runTransaction, serverTimestamp, where, writeBatch } from 'firebase/firestore'
-import { db } from './firebase'
+import { auth, db } from './firebase'
 
 const E = {
-  'auth/invalid-credential': 'Wrong email or password.', 'auth/invalid-email': 'Invalid email address.',
+  'auth/invalid-credential': 'Wrong email or password.', 'auth/invalid-email': 'Invalid email address.', 'auth/user-not-found': 'No account found with this email.', 'auth/too-many-requests': 'Too many tries. Please wait a few minutes.',
   'auth/email-already-in-use': 'This email is already registered.', 'auth/weak-password': 'Password is too weak (min 6 characters).',
   'auth/popup-closed-by-user': 'Sign-in was cancelled.', 'permission-denied': 'Permission denied. Contact support if this continues.',
   unavailable: 'No internet connection. Please try again.',
@@ -92,6 +92,7 @@ export const newMid = () => 'M' + Array.from(crypto.getRandomValues(new Uint8Arr
 export async function setStatus(me, u, status, reason = '') {
   const b = writeBatch(db)
   b.update(doc(db, 'users', u.id), { status, banReason: status === 'banned' ? reason : '' })
+  if (status === 'banned') b.delete(doc(db, 'board', u.id))
   audit(b, me, status === 'banned' ? 'ban' : `set_${status}`, u.id, u.status || 'active', status)
   notify(b, u.id, status === 'banned' ? 'Account banned' : status === 'active' ? 'Account activated' : 'Account inactive',
     status === 'banned' ? `Reason: ${reason}` : status === 'active' ? 'Your account is active.' : 'Open the app to become active again.', 'account')
@@ -140,14 +141,14 @@ export async function applyRef(uid, code) {
   const by = s.data().uid
   if (by === uid) throw new Error('You cannot use your own code.')
   const conf = (await getDoc(doc(db, 'config', 'app'))).data() || {}
-  const b = writeBatch(db)
-  b.set(doc(db, 'refs', uid), { by, code: c, at: serverTimestamp() })
-  b.update(doc(db, 'users', by), { bonus: increment(conf.refBonus || 0), refCount: increment(1) })
-  b.update(doc(db, 'users', uid), { refBy: c })
-  try { await b.commit() } catch (e) {
-    if (e.code === 'permission-denied') throw new Error('The refer code could not be applied. You may have used one already.')
-    throw e
+  for (const off of [0, -1, 1]) {
+    const b = writeBatch(db)
+    b.set(doc(db, 'refs', uid), { by, code: c, at: serverTimestamp() })
+    b.update(doc(db, 'users', by), { bonus: increment(conf.refBonus || 0), refCount: increment(1), [`r_${ymKey(off)}`]: increment(1) })
+    b.update(doc(db, 'users', uid), { refBy: c })
+    try { await b.commit(); return } catch (e) { if (e.code !== 'permission-denied') throw e }
   }
+  throw new Error('The refer code could not be applied. You may have used one already.')
 }
 
 export const shareText = (me, cfg, t) =>
@@ -170,4 +171,19 @@ export async function popup(title, body) {
     if (reg) { await reg.showNotification(title, { body, tag: `${title}${body}`, data: { url: '/' } }); return }
   } catch {}
   try { new Notification(title, { body }) } catch {}
+}
+
+export const ymKey = (off = 0) => {
+  const d = new Date()
+  d.setUTCDate(1)
+  d.setUTCMonth(d.getUTCMonth() + off)
+  return `${d.getUTCFullYear()}_${d.getUTCMonth() + 1}`
+}
+
+export async function otpApi(action, purpose, code) {
+  const token = await auth.currentUser.getIdToken()
+  const r = await fetch('/api/otp', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ action, purpose, code }) })
+  const d = await r.json().catch(() => ({}))
+  if (!r.ok) throw new Error(r.status === 404 ? 'The verification service is not set up yet.' : d.error || 'Request failed.')
+  return d
 }

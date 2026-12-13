@@ -71,7 +71,6 @@ export function NotifSheet({ nt, me, onClose }) {
         {nt.items.length > 0 && <AB className="btn" ok={t('cleared')} onClick={clear}><Ic n="trash" /> {t('clearAll')}</AB>}
       </div>
       {p === 'default' && <button className="btn" style={{ marginBottom: 12 }} onClick={() => Notification.requestPermission().then(() => onClose())}><Ic n="bell" /> {t('alertsOn')}</button>}
-      {p === 'granted' && <button className="btn link" onClick={() => popup('Arena BD', 'Notifications are working.')}><Ic n="bell" /> {t('testAlert')}</button>}
       {p === 'denied' && <p className="mut"><Ic n="bell-slash" /> {t('blocked')}</p>}
       {nt.items.length ? nt.items.map(n => (
         <div className={`nt ${ms(n.createdAt) > nt.seen ? 'new' : ''}`} key={n.id}>

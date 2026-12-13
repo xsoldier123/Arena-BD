@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { addDoc, collection, doc, onSnapshot, query, serverTimestamp, where, writeBatch } from 'firebase/firestore'
-import { db } from './firebase'
+import { auth, db } from './firebase'
 import { useT } from './i18n'
 import { Ic, Copy, Field, Submit } from './ui'
 import { useBusy } from './lib'
+import EmailOtp from './EmailOtp'
 
 const BAL = [['dep', 'deposit', 'wallet'], ['win', 'winning', 'trophy'], ['bonus', 'bonus', 'gift'], ['locked', 'locked', 'lock']]
 const PLUS = ['deposit', 'prize', 'refund', 'bonus']
@@ -16,6 +17,8 @@ export default function Wallet({ me, cfg }) {
   const [pay, setPay] = useState([])
   const [tx, setTx] = useState([])
   const [busy, wrap] = useBusy()
+  const [otp, setOtp] = useState(false)
+  const fresh = useRef(0)
 
   useEffect(() => {
     const mine = (c, set) => onSnapshot(query(collection(db, c), where('uid', '==', me.id)), s => set(s.docs.map(d => ({ id: d.id, ...d.data() }))))
@@ -24,8 +27,7 @@ export default function Wallet({ me, cfg }) {
   }, [me.id])
 
   const set = k => e => setF({ ...f, [k]: e.target.value })
-  const submit = wrap(async e => {
-    e.preventDefault()
+  const go = wrap(async () => {
     const amt = Number(f.amount)
     if (mode === 'deposit') {
       await addDoc(collection(db, 'payments'), { uid: me.id, type: 'deposit', method: f.method, trx: f.trx.trim(), amount: amt, status: 'pending', createdAt: serverTimestamp() })
@@ -43,6 +45,11 @@ export default function Wallet({ me, cfg }) {
     }
     setF({ ...f, trx: '', amount: '' })
   }, t('sent'))
+  const submit = e => {
+    e.preventDefault()
+    if (me.twoFA && !(me.otpUntil > Date.now())) return setOtp(true)
+    go()
+  }
 
   const rows = [...pay, ...tx].sort((a, b) => (b.createdAt?.toMillis() || 0) - (a.createdAt?.toMillis() || 0))
   return (
@@ -65,6 +72,7 @@ export default function Wallet({ me, cfg }) {
         {mode === 'withdraw' && <p className="mut">{t('minMax')}</p>}
         <Submit busy={busy}><Ic n="paper-plane" /> {t('submit')}</Submit>
       </form>
+      {otp && <EmailOtp purpose="wallet" email={me.email} onClose={() => setOtp(false)} onDone={() => { setOtp(false); go() }} />}
       <h3><Ic n="clock-rotate-left" /> {t('history')}</h3>
       {rows.map(r => (
         <div className="card tx" key={r.id}>

@@ -1,4 +1,4 @@
-import { createContext, useContext, useState } from 'react'
+import { createContext, useContext, useEffect, useState } from 'react'
 
 const D = {
   en: {
@@ -33,6 +33,16 @@ const D = {
     clearAll: 'Clear all', cleared: 'Notifications cleared', alertsAsk: 'Turn on notifications to get room details, payment updates and messages.',
     later: 'Later', blocked: 'Notifications are blocked in your browser settings.', testAlert: 'Test alert',
     appeal: 'If you think this is a mistake, contact our helpline.',
+    phoneTab: 'Phone', phoneNo: 'Phone number (01XXXXXXXXX)', badPhone: 'Enter a valid phone number.', sendCode: 'Send code', sending: 'Sending code...',
+    otpTitle: 'Enter the code', otpSent: 'We sent a code to {p}', code: '6-digit code', verify: 'Verify', forgot: 'Forgot password?',
+    enterEmail: 'Enter your email first.', resetSent: 'Password reset link sent. Check your inbox and spam folder.',
+    forgotHint: 'Linked a phone number? You can also log in with a code sent to your phone.',
+    security: 'Security', twoFA: 'Two-factor (2FA)', twoFAHint: 'Asks for a code sent to your email before deposits and withdrawals. Off by default.',
+    phoneOk: 'Phone verified', verifyPhone: 'Verify phone', needPhone: 'Verify your phone number first.', twoOn: '2FA is on', twoOff: '2FA is off',
+    board: 'Leaderboard', allTime: 'All time', thisMonth: 'This month', cRefs: 'Refers', noData: 'No rankings yet.',
+    verifyEmail: 'Verify your email', otpMail: 'We will send a 6-digit code to {e}.', codeSent: 'Code sent. Check your email (and spam).', resend: 'Resend code',
+    setupFail: 'Could not finish setting up your account.', retry: 'Try again', googleHint: 'No email code? Continue with Google instead.',
+    resetTitle: 'Reset password', resetInfo: 'Enter your email and we will send you a link to reset your password.', sendReset: 'Send reset link', backLogin: 'Back to login',
   },
   bn: {
     matches: 'ম্যাচ', wallet: 'ওয়ালেট', staff: 'স্টাফ', logout: 'লগ আউট', login: 'লগইন', signup: 'সাইন আপ',
@@ -66,6 +76,16 @@ const D = {
     clearAll: 'সব মুছুন', cleared: 'নোটিফিকেশন মুছে ফেলা হয়েছে', alertsAsk: 'রুমের তথ্য, পেমেন্ট আপডেট ও মেসেজ পেতে নোটিফিকেশন চালু করুন।',
     later: 'পরে', blocked: 'ব্রাউজার সেটিংসে নোটিফিকেশন ব্লক করা আছে।', testAlert: 'টেস্ট অ্যালার্ট',
     appeal: 'আপনি যদি মনে করেন এটি ভুল, তাহলে আমাদের হেল্পলাইনে যোগাযোগ করুন।',
+    phoneTab: 'ফোন', phoneNo: 'ফোন নম্বর (01XXXXXXXXX)', badPhone: 'সঠিক ফোন নম্বর দিন।', sendCode: 'কোড পাঠান', sending: 'কোড পাঠানো হচ্ছে...',
+    otpTitle: 'কোড দিন', otpSent: '{p} নম্বরে একটি কোড পাঠানো হয়েছে', code: '৬ ডিজিটের কোড', verify: 'যাচাই করুন', forgot: 'পাসওয়ার্ড ভুলে গেছেন?',
+    enterEmail: 'আগে আপনার ইমেইল দিন।', resetSent: 'পাসওয়ার্ড রিসেট লিংক পাঠানো হয়েছে। ইনবক্স ও স্প্যাম ফোল্ডার দেখুন।',
+    forgotHint: 'ফোন নম্বর যুক্ত করেছেন? ফোনে পাঠানো কোড দিয়েও লগইন করতে পারবেন।',
+    security: 'নিরাপত্তা', twoFA: 'টু-ফ্যাক্টর (2FA)', twoFAHint: 'ডিপোজিট ও উইথড্রর আগে ইমেইলে পাঠানো কোড চাইবে। ডিফল্টে বন্ধ।',
+    phoneOk: 'ফোন যাচাই হয়েছে', verifyPhone: 'ফোন যাচাই', needPhone: 'আগে ফোন নম্বর যাচাই করুন।', twoOn: '2FA চালু হয়েছে', twoOff: '2FA বন্ধ হয়েছে',
+    board: 'লিডারবোর্ড', allTime: 'সর্বকালের', thisMonth: 'এই মাস', cRefs: 'রেফার', noData: 'এখনো কোনো র‍্যাংকিং নেই।',
+    verifyEmail: 'ইমেইল যাচাই করুন', otpMail: '{e} ঠিকানায় একটি ৬ ডিজিটের কোড পাঠানো হবে।', codeSent: 'কোড পাঠানো হয়েছে। ইমেইল (এবং স্প্যাম) দেখুন।', resend: 'আবার কোড পাঠান',
+    setupFail: 'অ্যাকাউন্ট সেটআপ শেষ করা যায়নি।', retry: 'আবার চেষ্টা করুন', googleHint: 'ইমেইল কোড চান না? বরং Google দিয়ে চালিয়ে যান।',
+    resetTitle: 'পাসওয়ার্ড রিসেট', resetInfo: 'আপনার ইমেইল দিন, আমরা পাসওয়ার্ড রিসেট করার একটি লিংক পাঠাবো।', sendReset: 'রিসেট লিংক পাঠান', backLogin: 'লগইনে ফিরে যান',
   },
 }
 
@@ -75,6 +95,7 @@ export const useT = () => useContext(Ctx)
 export function I18n({ children }) {
   const [lang, setLang] = useState(localStorage.lang || 'bn')
   const t = k => D[lang][k] ?? k
+  useEffect(() => { document.documentElement.lang = lang }, [lang])
   const toggle = () => { const n = lang === 'bn' ? 'en' : 'bn'; localStorage.lang = n; setLang(n) }
   return <Ctx.Provider value={{ t, lang, toggle }}>{children}</Ctx.Provider>
 }

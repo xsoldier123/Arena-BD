@@ -152,7 +152,7 @@ export default function Matches({ me }) {
         <select value={game} onChange={e => setGame(e.target.value)}><option value="">{t('allGames')}</option>{games.map(g => <option key={g}>{g}</option>)}</select>
         <select value={type} onChange={e => setType(e.target.value)}><option value="">{t('allTypes')}</option>{['solo', 'duo', 'squad'].map(x => <option key={x}>{x}</option>)}</select>
       </div>
-      {!list ? [1, 2, 3].map(i => <div key={i} className="card sk" />) : shown.length ? shown.map(m => (
+      <div className="mgrid">{!list ? [1, 2, 3].map(i => <div key={i} className="card sk" />) : shown.length ? shown.map(m => (
         <div className="card tap mc" key={m.id} onClick={() => setOpen(m.id)}>
           <div className="row"><b><Ic n="gamepad" /> {m.title}</b><span className="badge">{[m.game, m.type || 'solo'].filter(Boolean).join(' - ')}</span></div>
           <div className="row mut"><span><Ic n="calendar" /> {new Date(m.time).toLocaleString()}</span><span>#{m.mid || m.id.slice(0, 6)}</span></div>
@@ -172,7 +172,7 @@ export default function Matches({ me }) {
               : m.status === 'upcoming' && <button className="btn pri" onClick={e => { e.stopPropagation(); setJoining(m) }}><Ic n="gamepad" /> {t('join')}</button>}
           </div>
         </div>
-      )) : <p className="mut">{t('empty')}</p>}
+      )) : <p className="mut">{t('empty')}</p>}</div>
       {cur && <Details m={cur} joined={mine.has(cur.id)} onJoin={() => setJoining(cur)} onClose={() => setOpen(null)} />}
       {joining && <Join m={joining} me={me} onClose={() => setJoining(null)} />}
     </>

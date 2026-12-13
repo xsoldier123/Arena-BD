@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { addDoc, collection, deleteDoc, doc, getDoc, getDocs, increment, onSnapshot, serverTimestamp, writeBatch } from 'firebase/firestore'
 import { db } from './firebase'
 import { Ic, Modal, Ask, Field, Toggle, Submit, AB, Loader, Copy } from './ui'
-import { list, audit, entry, pool, n, useBusy, toast, removeMatch, exportMatches, newMid, setStatus, cancelMatch, notify } from './lib'
+import { list, audit, entry, pool, n, useBusy, toast, removeMatch, exportMatches, newMid, setStatus, cancelMatch, notify, ymKey } from './lib'
 
 const SIZE = { solo: 1, duo: 2, squad: 4 }
 const blank = { title: '', game: '', time: '', type: 'solo', fee: '', prizeMode: 'fixed', prizeValue: '', max: 50, map: '', min: 2, autoCancel: false, perKill: '', rules: '' }
@@ -58,7 +58,7 @@ function PRow({ nm, gid, u, me, setAsk }) {
         <span><Ic n="user" /> {nm} <span className="mut">{gid}</span></span>
         {u.status === 'banned' ? <span className="badge bad">banned</span> : u.id !== me.id && (me.role === 'admin' || (u.role || 'user') === 'user') && <button className="ico" onClick={ban} aria-label="Ban user"><Ic n="ban" /></button>}
       </div>
-      {u.email && <Copy text={u.email} />}
+      {(u.email || u.phone) && <Copy text={u.email || u.phone} />}
     </div>
   )
 }
@@ -135,12 +135,12 @@ function ResultSheet({ x, me, onClose }) {
     const places = rows.map(r => Number(r.place)).filter(Boolean)
     if (new Set(places).size < places.length) throw new Error('Two teams have the same place.')
     if (publish && total > max) throw new Error(`Rewards ৳${total} are more than the prize pool ৳${max}.`)
-    const b = writeBatch(db)
+    const b = writeBatch(db), ym = ymKey()
     rows.forEach(r => {
       const k = Number(r.kills) || 0, w = Number(r.reward) || 0, pl = Number(r.place) || 0
       b.update(doc(db, 'matches', x.id, 'players', r.id), { place: pl, kills: k, reward: w })
       if (publish) {
-        b.update(doc(db, 'users', r.id), { locked: increment(-x.fee * n(r)), completed: increment(1), kills: increment(k), ...(w && { win: increment(w) }), ...(pl === 1 && { wins: increment(1) }) })
+        b.update(doc(db, 'users', r.id), { locked: increment(-x.fee * n(r)), completed: increment(1), kills: increment(k), [`mo.m${ym}.k`]: increment(k), ...(w && { win: increment(w), earned: increment(w), [`mo.m${ym}.e`]: increment(w) }), ...(pl === 1 && { wins: increment(1) }) })
         if (w) entry(b, r.id, 'prize', w, x.id)
       }
     })
