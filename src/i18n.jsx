@@ -42,7 +42,7 @@ const D = {
     board: 'Leaderboard', allTime: 'All time', thisMonth: 'This month', cRefs: 'Refers', noData: 'No rankings yet.',
     verifyEmail: 'Verify your email', otpMail: 'We will send a 6-digit code to {e}.', codeSent: 'Code sent. Check your email (and spam).', resend: 'Resend code',
     setupFail: 'Could not finish setting up your account.', retry: 'Try again', googleHint: 'No email code? Continue with Google instead.',
-    resetTitle: 'Reset password', resetInfo: 'Enter your email and we will send you a link to reset your password.', sendReset: 'Send reset link', backLogin: 'Back to login',
+    resetTitle: 'Reset password', resetInfo: 'Enter your email and we will send you a link to reset your password.', sendReset: 'Send reset link', backLogin: 'Back to login', continue: 'Continue',
   },
   bn: {
     matches: 'ম্যাচ', wallet: 'ওয়ালেট', staff: 'স্টাফ', logout: 'লগ আউট', login: 'লগইন', signup: 'সাইন আপ',
@@ -85,7 +85,7 @@ const D = {
     board: 'লিডারবোর্ড', allTime: 'সর্বকালের', thisMonth: 'এই মাস', cRefs: 'রেফার', noData: 'এখনো কোনো র‍্যাংকিং নেই।',
     verifyEmail: 'ইমেইল যাচাই করুন', otpMail: '{e} ঠিকানায় একটি ৬ ডিজিটের কোড পাঠানো হবে।', codeSent: 'কোড পাঠানো হয়েছে। ইমেইল (এবং স্প্যাম) দেখুন।', resend: 'আবার কোড পাঠান',
     setupFail: 'অ্যাকাউন্ট সেটআপ শেষ করা যায়নি।', retry: 'আবার চেষ্টা করুন', googleHint: 'ইমেইল কোড চান না? বরং Google দিয়ে চালিয়ে যান।',
-    resetTitle: 'পাসওয়ার্ড রিসেট', resetInfo: 'আপনার ইমেইল দিন, আমরা পাসওয়ার্ড রিসেট করার একটি লিংক পাঠাবো।', sendReset: 'রিসেট লিংক পাঠান', backLogin: 'লগইনে ফিরে যান',
+    resetTitle: 'পাসওয়ার্ড রিসেট', resetInfo: 'আপনার ইমেইল দিন, আমরা পাসওয়ার্ড রিসেট করার একটি লিংক পাঠাবো।', sendReset: 'রিসেট লিংক পাঠান', backLogin: 'লগইনে ফিরে যান', continue: 'চালিয়ে যান',
   },
 }
 

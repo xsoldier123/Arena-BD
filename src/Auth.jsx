@@ -13,7 +13,7 @@ export default function Auth({ start = 'login', onBack }) {
   const [refc, setRefc] = useState('')
   const [busy, wrap] = useBusy()
   const set = k => e => setF({ ...f, [k]: e.target.value })
-  const keep = () => sessionStorage.setItem('signup', JSON.stringify({ name: f.name.trim(), ref: refc.trim() }))
+  const keep = () => sessionStorage.setItem('signup', JSON.stringify({ name: f.name.trim(), ref: refc.trim(), age }))
   const go = wrap(async e => {
     e.preventDefault()
     if (mode === 'login') { await signInWithEmailAndPassword(auth, f.email, f.password); return }
@@ -22,7 +22,7 @@ export default function Auth({ start = 'login', onBack }) {
     await createUserWithEmailAndPassword(auth, f.email, f.password)
   })
   const g = wrap(async () => {
-    if (!age) throw new Error(t('ageReq'))
+    if (mode === 'signup' && !age) throw new Error(t('ageReq'))
     keep()
     await signInWithPopup(auth, google)
   })
@@ -49,7 +49,7 @@ export default function Auth({ start = 'login', onBack }) {
       <Field i="envelope" type="email" placeholder={t('email')} value={f.email} onChange={set('email')} required />
       <Field i="lock" type="password" placeholder={t('password')} value={f.password} onChange={set('password')} minLength={6} required />
       {mode === 'signup' && <Field i="user-group" placeholder={t('referOpt')} value={refc} onChange={e => setRefc(e.target.value)} />}
-      <label className="chk"><input type="checkbox" checked={age} onChange={e => setAge(e.target.checked)} />{t('age')}</label>
+      {mode === 'signup' && <label className="chk"><input type="checkbox" checked={age} onChange={e => setAge(e.target.checked)} />{t('age')}</label>}
       <Submit busy={busy}><Ic n={mode === 'login' ? 'right-to-bracket' : 'user-plus'} /> {t(mode)}</Submit>
       {mode === 'login' && <button type="button" className="btn link" onClick={() => setMode('forgot')}>{t('forgot')}</button>}
       <button type="button" className={`btn ${busy ? 'busy' : ''}`} onClick={g}><Ic n="g" /> {t('google')}</button>

@@ -20,12 +20,23 @@ const make = async (u, name, ref, t) => {
 
 export default function Setup({ user }) {
   const { t } = useT()
+  const x = JSON.parse(sessionStorage.getItem('signup') || '{}')
+  const [ok, setOk] = useState(!!x.age)
+  const [age, setAge] = useState(false)
   const [fail, setFail] = useState(false)
   const [tick, setTick] = useState(0)
   useEffect(() => {
-    const x = JSON.parse(sessionStorage.getItem('signup') || '{}')
-    attempt(async () => { await make(user, x.name, x.ref, t); sessionStorage.removeItem('signup') }).then(ok => !ok && setFail(true))
-  }, [tick])
+    if (!ok) return
+    attempt(async () => { await make(user, x.name, x.ref, t); sessionStorage.removeItem('signup') }).then(done => !done && setFail(true))
+  }, [ok, tick])
+  if (!ok) return (
+    <div className="auth center">
+      <h1 className="brand"><Ic n="gamepad" /> ARENA BD</h1>
+      <label className="chk"><input type="checkbox" checked={age} onChange={e => setAge(e.target.checked)} />{t('age')}</label>
+      <button className="btn pri" disabled={!age} onClick={() => setOk(true)}>{t('continue')}</button>
+      <button className="btn link" onClick={() => signOut(auth)}>{t('logout')}</button>
+    </div>
+  )
   if (fail) return (
     <div className="pad center">
       <p className="err">{t('setupFail')}</p>
