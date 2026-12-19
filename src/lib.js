@@ -168,9 +168,9 @@ export async function popup(title, body) {
   if (!window.Notification || Notification.permission !== 'granted') return
   try {
     const reg = navigator.serviceWorker && await navigator.serviceWorker.getRegistration()
-    if (reg) { await reg.showNotification(title, { body, tag: `${title}${body}`, data: { url: '/' } }); return }
+    if (reg) { await reg.showNotification(title, { body, icon: '/icon-192.png', tag: `${title}${body}`, data: { url: '/' } }); return }
   } catch {}
-  try { new Notification(title, { body }) } catch {}
+  try { new Notification(title, { body, icon: '/icon-192.png' }) } catch {}
 }
 
 export const ymKey = (off = 0) => {

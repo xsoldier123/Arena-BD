@@ -29,6 +29,7 @@ Players pay an entry fee from their deposit balance to join esports matches and 
 - Auth: email and password or Google. Forgot password shows only an email box and a Send reset link button. Optional 2FA (Profile -> Security) asks for an email code before deposits and withdrawals.
 - Landing footer: About us, Privacy policy and Terms (shown from Admin -> Settings after you press Save) and a Developed by Ebrat link to the portfolio.
 - Bangla fonts (Hind Siliguri) are bundled with the app, and the layout adapts to phone, tablet (two-column match grid) and desktop (side navigation rail).
+- App icon and favicon: files in `public/` (`favicon.svg`, `favicon.ico`, `favicon-32.png`, `icon-192.png`, `icon-512.png`, `icon-maskable-512.png`, `apple-touch-icon.png`) plus `manifest.webmanifest`, so phones can use Add to Home screen or Install app. To change the icon, replace those image files. Browser notifications use the same icon.
 - Referral: optional code at signup or later in Profile (one time). Admin -> Settings sets the bonus per refer and a special offer (target count + extra bonus). Bonuses go to the Bonus balance.
 - Matches: Game and Solo/Duo/Squad filters, tab counts, optional per-kill reward (the result sheet fills rewards from kills, still editable).
 - Admin -> Users: category chips with live counts (All, Active, Inactive, Banned, Admin, Co-Admin Match, Co-Admin Payment). Co-Admin (Payment) sees the pending payments count.
